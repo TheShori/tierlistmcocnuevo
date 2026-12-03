@@ -140,6 +140,8 @@
         <button onclick="closeAnalyticsModal()" class="text-gray-400 hover:text-white text-2xl leading-none">&times;</button>
       </div>
 
+      <p id="analyticsLoadStatus" role="status" aria-live="polite" class="text-xs text-gray-400 mb-3"></p>
+
       <div class="overflow-y-auto flex-1 space-y-6 pr-1">
         <!-- Tarjetas de Resumen (KPIs Unificados) -->
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -427,74 +429,154 @@
     // SISTEMA UNIFICADO DE ANALÍTICAS EN FIREBASE (analytics/global_stats)
     // =========================================================================
     const statsDocRef = db.collection('analytics').doc('global_stats');
+    let analyticsUnsubscribe = null;
+    let analyticsGeneration = 0;
+    let visitWritePending = false;
+    let visitRecorded = false;
+
+    function setAnalyticsStatus(message, failed = false) {
+      const el = document.getElementById('analyticsLoadStatus');
+      el.innerText = message;
+      el.className = 'text-xs mb-3 ' + (failed ? 'text-red-400' : 'text-gray-400');
+      el.setAttribute('role', failed ? 'alert' : 'status');
+    }
+
+    function clearAnalyticsDisplay() {
+      for (const id of ['statTotalVisits', 'statTotalCharClicks', 'statTotalYtClicks', 'statLastUpdated', 'statVisitsBreakdown']) {
+        document.getElementById(id).innerText = '—';
+      }
+      for (const id of ['statTopCharsList', 'statTopYtList', 'statTopFiltersList']) {
+        document.getElementById(id).innerHTML = '';
+      }
+    }
+
+    function analyticsErrorMessage(error) {
+      const code = String(error?.code || 'unknown').replace('firestore/', '');
+      if (code === 'permission-denied') return 'Firebase ha denegado el acceso a las estadísticas. Revisa las reglas de analytics/global_stats en el proyecto tier-list-nuevo. Los guiones no significan que los contadores estén a cero.';
+      if (code === 'resource-exhausted') return 'Se ha alcanzado la cuota de Firebase. Las estadísticas no se pueden cargar ahora.';
+      if (code === 'unavailable' || code === 'deadline-exceeded') return 'No se ha podido conectar con Firebase. Comprueba la conexión y pulsa Actualizar Datos.';
+      if (code === 'unauthenticated') return 'La sesión ha caducado. Vuelve a iniciar sesión como administrador.';
+      return `No se pudieron cargar las estadísticas (${code}). Pulsa Actualizar Datos para reintentarlo.`;
+    }
+
+    function escapeAnalyticsLabel(value) {
+      return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
+    }
+
 
     function sanitizeKey(str) {
       return (str || 'unknown').replace(/[\.\$\[\]\#\/]/g, '_');
     }
 
-    function trackEvent(type, label = '') {
-      if (isAdmin) return;
-
-      const inc = firebase.firestore.FieldValue.increment(1);
-      const updateData = {
-        lastUpdated: firebase.firestore.FieldValue.serverTimestamp()
-      };
-
+    async function trackEvent(type, label = '') {
+      if (isAdmin || !['visit', 'char_click', 'yt_click', 'filter_use'].includes(type)) return false;
+      const visitKey = 'shori_tierlist_visited';
       if (type === 'visit') {
-        if (sessionStorage.getItem('shori_tierlist_visited')) return;
-        sessionStorage.setItem('shori_tierlist_visited', '1');
-        updateData.totalVisits = inc;
-        updateData.visitsTierList = inc;
-      } else if (type === 'char_click') {
-        updateData.totalCharClicks = inc;
-        updateData[`charClicks.${sanitizeKey(label)}`] = inc;
-      } else if (type === 'yt_click') {
-        updateData.totalYtClicks = inc;
-        updateData[`ytClicks.${sanitizeKey(label)}`] = inc;
-      } else if (type === 'filter_use') {
-        updateData[`filterUses.${sanitizeKey(label)}`] = inc;
+        if (visitRecorded || visitWritePending) return false;
+        try { if (sessionStorage.getItem(visitKey)) return false; } catch (_) {}
+        visitWritePending = true;
       }
-
-      statsDocRef.set(updateData, { merge: true }).catch(() => {});
+      try {
+        const inc = firebase.firestore.FieldValue.increment(1);
+        const updateData = {lastUpdated: firebase.firestore.FieldValue.serverTimestamp()};
+        if (type === 'visit') {
+          updateData.totalVisits = inc;
+          updateData.visitsTierList = inc;
+        } else if (type === 'char_click') {
+          updateData.totalCharClicks = inc;
+          updateData.charClicks = {[sanitizeKey(label)]: inc};
+        } else if (type === 'yt_click') {
+          updateData.totalYtClicks = inc;
+          updateData.ytClicks = {[sanitizeKey(label)]: inc};
+        } else {
+          updateData.filterUses = {[sanitizeKey(label)]: inc};
+        }
+        await statsDocRef.set(updateData, {merge: true});
+        if (type === 'visit') {
+          visitRecorded = true;
+          try { sessionStorage.setItem(visitKey, '1'); } catch (_) {}
+        }
+        return true;
+      } catch (error) {
+        console.warn('[Analíticas] No se pudo registrar el evento:', error.code || error.message);
+        return false;
+      } finally {
+        if (type === 'visit') visitWritePending = false;
+      }
     }
 
     function openAnalyticsModal() {
+      if (!isAdmin) return;
       document.getElementById('analyticsModal').classList.remove('hidden');
       document.getElementById('analyticsModal').classList.add('flex');
       loadAnalyticsData();
     }
 
     function closeAnalyticsModal() {
+      analyticsGeneration++;
+      if (analyticsUnsubscribe) analyticsUnsubscribe();
+      analyticsUnsubscribe = null;
+      clearAnalyticsDisplay();
+      setAnalyticsStatus('');
       document.getElementById('analyticsModal').classList.add('hidden');
       document.getElementById('analyticsModal').classList.remove('flex');
     }
 
     function flattenObjectCounters(dataObj, prefix) {
-      const result = {};
+      const result = Object.create(null);
+      const add = (key, value) => {
+        const count = Number(value);
+        if (Number.isFinite(count) && count > 0) result[key] = (result[key] || 0) + count;
+      };
       if (dataObj[prefix] && typeof dataObj[prefix] === 'object') {
-        Object.assign(result, dataObj[prefix]);
+        Object.entries(dataObj[prefix]).forEach(([key, value]) => add(key, value));
       }
-      Object.keys(dataObj).forEach(k => {
-        if (k.startsWith(prefix + '.')) {
-          const subKey = k.slice(prefix.length + 1);
-          result[subKey] = (result[subKey] || 0) + Number(dataObj[k] || 0);
-        }
+      Object.keys(dataObj).forEach(key => {
+        if (key.startsWith(prefix + '.')) add(key.slice(prefix.length + 1), dataObj[key]);
       });
       return result;
     }
 
     function loadAnalyticsData() {
-      statsDocRef.get().then(doc => {
-        const data = doc.exists ? doc.data() : {};
+      if (!isAdmin) return;
+      if (analyticsUnsubscribe) analyticsUnsubscribe();
+      analyticsUnsubscribe = null;
+      const generation = ++analyticsGeneration;
+      clearAnalyticsDisplay();
+      setAnalyticsStatus('Cargando estadísticas de Firebase…');
+      const onError = error => {
+        if (generation !== analyticsGeneration || !isAdmin) return;
+        clearAnalyticsDisplay();
+        setAnalyticsStatus(analyticsErrorMessage(error), true);
+      };
+      try {
+        analyticsUnsubscribe = statsDocRef.onSnapshot({includeMetadataChanges: true}, doc => {
+          if (generation !== analyticsGeneration || !isAdmin) return;
+          if (doc.metadata?.fromCache && !doc.exists) {
+            setAnalyticsStatus('Esperando conexión con Firebase; todavía no hay estadísticas verificadas.');
+            return;
+          }
+          try {
+            renderAnalyticsData(doc.exists ? doc.data() : {});
+            setAnalyticsStatus(doc.metadata?.fromCache
+              ? 'Mostrando la última copia local. Pendiente de confirmar con Firebase.'
+              : doc.exists ? 'Estadísticas actualizadas en tiempo real.'
+              : 'No hay estadísticas guardadas todavía. Tus propias visitas como administrador no se cuentan.');
+          } catch (error) { onError(error); }
+        }, onError);
+      } catch (error) { onError(error); }
+    }
 
-        const vTier = data.visitsTierList || 0;
-        const vPres = data.visitsPrestige || 0;
-        const vTotal = data.totalVisits || (vTier + vPres);
+    function renderAnalyticsData(data) {
+
+        const vTier = Number(data.visitsTierList || 0);
+        const vPres = Number(data.visitsPrestigio || 0) + Number(data.visitsPrestige || 0);
+        const vTotal = Number(data.totalVisits || (vTier + vPres));
 
         document.getElementById('statTotalVisits').innerText = vTotal.toLocaleString('es-ES');
         document.getElementById('statVisitsBreakdown').innerText = `Tier List: ${vTier.toLocaleString('es-ES')} | Prestigio: ${vPres.toLocaleString('es-ES')}`;
-        document.getElementById('statTotalCharClicks').innerText = (data.totalCharClicks || 0).toLocaleString('es-ES');
-        document.getElementById('statTotalYtClicks').innerText = (data.totalYtClicks || 0).toLocaleString('es-ES');
+        document.getElementById('statTotalCharClicks').innerText = Number(data.totalCharClicks || 0).toLocaleString('es-ES');
+        document.getElementById('statTotalYtClicks').innerText = Number(data.totalYtClicks || 0).toLocaleString('es-ES');
 
         if (data.lastUpdated && data.lastUpdated.toDate) {
           document.getElementById('statLastUpdated').innerText = data.lastUpdated.toDate().toLocaleString('es-ES');
@@ -509,7 +591,7 @@
           ? '<p class="text-gray-500 italic">Aún no hay clics registrados en personajes.</p>'
           : sortedChars.map(([name, count], idx) => `
               <div class="flex justify-between items-center bg-gray-900 px-3 py-1.5 rounded border border-gray-800">
-                <span class="font-semibold text-gray-200">${idx + 1}. ${name}</span>
+                <span class="font-semibold text-gray-200">${idx + 1}. ${escapeAnalyticsLabel(name)}</span>
                 <span class="font-mono font-bold text-purple-400">${count} clics</span>
               </div>
             `).join('');
@@ -521,7 +603,7 @@
           ? '<p class="text-gray-500 italic">Aún no se han abierto vídeos de YouTube.</p>'
           : sortedYt.map(([name, count], idx) => `
               <div class="flex justify-between items-center bg-gray-900 px-3 py-1.5 rounded border border-gray-800">
-                <span class="font-semibold text-gray-200">${idx + 1}. ${name}</span>
+                <span class="font-semibold text-gray-200">${idx + 1}. ${escapeAnalyticsLabel(name)}</span>
                 <span class="font-mono font-bold text-red-400">${count} visitas YT</span>
               </div>
             `).join('');
@@ -533,17 +615,17 @@
           ? '<span class="text-gray-500 italic">Aún no se han usado filtros.</span>'
           : sortedFilters.map(([fName, count]) => `
               <span class="bg-gray-900 border border-gray-700 px-2.5 py-1 rounded-lg text-gray-300">
-                <strong>${fName}:</strong> <span class="text-amber-400 font-mono font-bold">${count}</span>
+                <strong>${escapeAnalyticsLabel(fName)}:</strong> <span class="text-amber-400 font-mono font-bold">${count}</span>
               </span>
             `).join('');
-      });
     }
 
     function resetAnalyticsStats() {
+      if (!isAdmin) return;
       if (!confirm('¿Seguro que quieres borrar todas las estadísticas globales (Tier List + Prestigio) y empezar desde cero?')) return;
-      statsDocRef.delete().then(() => {
+      return statsDocRef.delete().then(() => {
         loadAnalyticsData();
-      });
+      }).catch(error => setAnalyticsStatus('No se han reiniciado los contadores. ' + analyticsErrorMessage(error), true));
     }
 
     const OFFICIAL_MCOC_GG_RAW = `Star-Lord (Kitty Pryde)47,4601
@@ -1170,6 +1252,7 @@
 
     function setAdminMode(enabled, email = '') {
       isAdmin = enabled;
+      if (!enabled) closeAnalyticsModal();
       const badge = document.getElementById('statusBadge');
       const btnAdd = document.getElementById('btnAddChar');
       const btnTags = document.getElementById('btnManageTags');
@@ -1920,4 +2003,5 @@
   </script>
 </body>
 </html>
+
 
