@@ -426,9 +426,9 @@
     const db = firebase.firestore();
 
     // =========================================================================
-    // SISTEMA UNIFICADO DE ANALÍTICAS EN FIREBASE (analytics/global_stats)
+    // SISTEMA UNIFICADO DE ANALÍTICAS EN FIREBASE (analytics/stats)
     // =========================================================================
-    const statsDocRef = db.collection('analytics').doc('global_stats');
+    const statsDocRef = db.collection('analytics').doc('stats');
     let analyticsUnsubscribe = null;
     let analyticsGeneration = 0;
     let visitWritePending = false;
@@ -452,7 +452,7 @@
 
     function analyticsErrorMessage(error) {
       const code = String(error?.code || 'unknown').replace('firestore/', '');
-      if (code === 'permission-denied') return 'Firebase ha denegado el acceso a las estadísticas. Revisa las reglas de analytics/global_stats en el proyecto tier-list-nuevo. Los guiones no significan que los contadores estén a cero.';
+      if (code === 'permission-denied') return 'Firebase ha denegado el acceso a las estadísticas. Revisa las reglas de analytics/stats en el proyecto tier-list-nuevo. Los guiones no significan que los contadores estén a cero.';
       if (code === 'resource-exhausted') return 'Se ha alcanzado la cuota de Firebase. Las estadísticas no se pueden cargar ahora.';
       if (code === 'unavailable' || code === 'deadline-exceeded') return 'No se ha podido conectar con Firebase. Comprueba la conexión y pulsa Actualizar Datos.';
       if (code === 'unauthenticated') return 'La sesión ha caducado. Vuelve a iniciar sesión como administrador.';
@@ -537,6 +537,18 @@
       return result;
     }
 
+    function combineAnalyticsCounters(data, prefixes) {
+      const result = Object.create(null);
+      for (const prefix of prefixes) {
+        for (const [key, count] of Object.entries(flattenObjectCounters(data, prefix))) {
+          const character = characters.find(c => String(c.id) === key);
+          const name = character ? character.name : key;
+          result[name] = (result[name] || 0) + count;
+        }
+      }
+      return result;
+    }
+
     function loadAnalyticsData() {
       if (!isAdmin) return;
       if (analyticsUnsubscribe) analyticsUnsubscribe();
@@ -569,9 +581,9 @@
 
     function renderAnalyticsData(data) {
 
-        const vTier = Number(data.visitsTierList || 0);
+        const vTier = Number(data.visitsTierList || 0) + Number(data.tierlistViews || 0);
         const vPres = Number(data.visitsPrestigio || 0) + Number(data.visitsPrestige || 0);
-        const vTotal = Number(data.totalVisits || (vTier + vPres));
+        const vTotal = Math.max(Number(data.totalVisits || 0), vTier + vPres);
 
         document.getElementById('statTotalVisits').innerText = vTotal.toLocaleString('es-ES');
         document.getElementById('statVisitsBreakdown').innerText = `Tier List: ${vTier.toLocaleString('es-ES')} | Prestigio: ${vPres.toLocaleString('es-ES')}`;
@@ -584,7 +596,7 @@
           document.getElementById('statLastUpdated').innerText = 'Sin actividad aún';
         }
 
-        const charMap = flattenObjectCounters(data, 'charClicks');
+        const charMap = combineAnalyticsCounters(data, ['charClicks', 'charViews']);
         const sortedChars = Object.entries(charMap).sort((a, b) => b[1] - a[1]);
         const charListEl = document.getElementById('statTopCharsList');
         charListEl.innerHTML = sortedChars.length === 0
@@ -596,7 +608,7 @@
               </div>
             `).join('');
 
-        const ytMap = flattenObjectCounters(data, 'ytClicks');
+        const ytMap = combineAnalyticsCounters(data, ['ytClicks']);
         const sortedYt = Object.entries(ytMap).sort((a, b) => b[1] - a[1]);
         const ytListEl = document.getElementById('statTopYtList');
         ytListEl.innerHTML = sortedYt.length === 0

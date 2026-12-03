@@ -8,7 +8,8 @@ for(const repo of ['tierlistmcocnuevo']) {
   const elements=new Map();const get=id=>{if(!elements.has(id))elements.set(id,{innerText:'',innerHTML:'',classList:{add(){},remove(){}},setAttribute(k,v){this[k]=v}});return elements.get(id)};
   let snapshot,error,stopped=0,sets=[],fail=false,deleted=0,storage=new Map();
   const ref={set:async data=>{sets.push(data);if(fail)throw {code:'permission-denied'}},onSnapshot:(opts,next,err)=>{snapshot=next;error=err;return ()=>{stopped++}},delete:async()=>{deleted++}};
-  const ctx=vm.createContext({isAdmin:false,console:{warn(){}},confirm:()=>true,document:{getElementById:get},sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},db:{collection:()=>({doc:()=>ref})},firebase:{firestore:{FieldValue:{increment:n=>({increment:n}),serverTimestamp:()=>({serverTimestamp:true})}}}});
+  assert.match(html.slice(start,end),/collection\('analytics'\)\.doc\('stats'\)/);
+  const ctx=vm.createContext({characters:[{id:"c_old",name:"Hulk"}],isAdmin:false,console:{warn(){}},confirm:()=>true,document:{getElementById:get},sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},db:{collection:()=>({doc:()=>ref})},firebase:{firestore:{FieldValue:{increment:n=>({increment:n}),serverTimestamp:()=>({serverTimestamp:true})}}}});
   vm.runInContext(html.slice(start,end),ctx);
   return {ctx,get,sets,storage,fail:v=>{fail=v},snapshot:doc=>snapshot(doc),error:e=>error(e),stops:()=>stopped,deletes:()=>deleted};
  }
@@ -28,8 +29,8 @@ for(const repo of ['tierlistmcocnuevo']) {
  });
  test(repo+': legacy counters merge, labels escape, data refreshes live',()=>{
   const s=setup();s.ctx.isAdmin=true;s.ctx.openAnalyticsModal();assert.equal(s.get('statTotalVisits').innerText,'—');
-  s.snapshot({exists:true,metadata:{fromCache:false},data:()=>({visitsTierList:4,visitsPrestigio:3,visitsPrestige:2,totalCharClicks:8,charClicks:{'Hulk':2,'<img>':1},'charClicks.Hulk':5})});
-  assert.equal(s.get('statTotalVisits').innerText,'9');assert.match(s.get('statVisitsBreakdown').innerText,/Prestigio: 5/);assert.match(s.get('statTopCharsList').innerHTML,/7 clics/);assert.match(s.get('statTopCharsList').innerHTML,/&lt;img&gt;/);assert.doesNotMatch(s.get('statTopCharsList').innerHTML,/<img>/);
+  s.snapshot({exists:true,metadata:{fromCache:false},data:()=>({totalVisits:9,tierlistViews:1,visitsTierList:4,visitsPrestigio:3,visitsPrestige:2,totalCharClicks:8,charViews:{c_old:2},charClicks:{'Hulk':2,'<img>':1},'charClicks.Hulk':5})});
+  assert.equal(s.get('statTotalVisits').innerText,'10');assert.match(s.get('statVisitsBreakdown').innerText,/Prestigio: 5/);assert.match(s.get('statTopCharsList').innerHTML,/9 clics/);assert.match(s.get('statTopCharsList').innerHTML,/&lt;img&gt;/);assert.doesNotMatch(s.get('statTopCharsList').innerHTML,/<img>/);
   s.snapshot({exists:true,metadata:{fromCache:false},data:()=>({totalVisits:10})});assert.equal(s.get('statTotalVisits').innerText,'10');
   s.ctx.loadAnalyticsData();assert.equal(s.stops(),1);s.ctx.closeAnalyticsModal();assert.equal(s.stops(),2);assert.equal(s.get('statTotalVisits').innerText,'—');
   s.snapshot({exists:true,data:()=>({totalVisits:999})});assert.equal(s.get('statTotalVisits').innerText,'—');
