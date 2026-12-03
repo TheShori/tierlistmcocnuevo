@@ -470,7 +470,7 @@
 
     async function trackEvent(type, label = '') {
       if (isAdmin || !['visit', 'char_click', 'yt_click', 'filter_use'].includes(type)) return false;
-      const visitKey = 'shori_tierlist_visited';
+      const visitKey = 'shori_tierlist_visited_v2';
       if (type === 'visit') {
         if (visitRecorded || visitWritePending) return false;
         try { if (sessionStorage.getItem(visitKey)) return false; } catch (_) {}
@@ -593,7 +593,7 @@
         if (data.lastUpdated && data.lastUpdated.toDate) {
           document.getElementById('statLastUpdated').innerText = data.lastUpdated.toDate().toLocaleString('es-ES');
         } else {
-          document.getElementById('statLastUpdated').innerText = 'Sin actividad aún';
+          document.getElementById('statLastUpdated').innerText = 'Sin fecha registrada';
         }
 
         const charMap = combineAnalyticsCounters(data, ['charClicks', 'charViews']);
