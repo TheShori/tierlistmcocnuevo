@@ -362,7 +362,7 @@
       <div class="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
         <div id="detailPrestigeBox" class="hidden bg-gray-950/80 p-3.5 rounded-xl border border-amber-500/30">
           <h4 class="text-[11px] font-bold uppercase tracking-wider text-amber-400 mb-2.5">🏆 Prestigio del Personaje (Singularidad x200)</h4>
-          <div id="detailPrestigeValues" class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs"></div>
+          <div id="detailPrestigeValues" class="space-y-3 text-xs"></div>
           <p id="detailPrestigeSource" class="mt-2 text-[10px] text-gray-400"></p>
         </div>
 
@@ -408,7 +408,7 @@
     </div>
   </div>
 
-  <script src="./prestige-sync.js"></script>
+  <script src="./prestige-sync.js?v=20261209"></script>
   <script>
     const ADMIN_EMAIL = "thesoriplayer@gmail.com";
 
@@ -1175,6 +1175,7 @@
     function getCharPrestige(ch) {
       const p = prestigeSync?.get(ch.name) || ch.prestige || {};
       return {
+        ...p,
         r5_a2:   Number(p.r5_a2) || 0,
         r5_a1:   Number(p.r5_a1) || 0,
         r5_base: Number(p.r5_base) || 0,
@@ -1868,16 +1869,18 @@
       const p = getCharPrestige(ch);
       const pBox = document.getElementById('detailPrestigeBox');
       const pVals = document.getElementById('detailPrestigeValues');
-      if (p.r5_a2 || p.r5_a1 || p.r5_base || p.r4_a2 || p.r4_a1 || p.r4_base) {
+      if (Object.values(p).some(value => Number(value) > 0)) {
         pBox.classList.remove('hidden');
-        pVals.innerHTML = `
-          <div class="bg-amber-950/20 p-2 rounded border border-amber-500/30"><span class="text-gray-400 block text-[10px]">7★ R5 Asc 2 (x200)</span><strong class="text-amber-400 font-mono">${p.r5_a2 ? p.r5_a2.toLocaleString('es-ES') : '—'}</strong></div>
-          <div class="bg-gray-900 p-2 rounded border border-gray-800"><span class="text-gray-400 block text-[10px]">7★ R5 Asc 1 (x200)</span><strong class="text-amber-300 font-mono">${p.r5_a1 ? p.r5_a1.toLocaleString('es-ES') : '—'}</strong></div>
-          <div class="bg-gray-900 p-2 rounded border border-gray-800"><span class="text-gray-400 block text-[10px]">7★ Rango 5 (x200)</span><strong class="text-yellow-200 font-mono">${p.r5_base ? p.r5_base.toLocaleString('es-ES') : '—'}</strong></div>
-          <div class="bg-gray-900 p-2 rounded border border-gray-800"><span class="text-gray-400 block text-[10px]">7★ R4 Asc 2 (x200)</span><strong class="text-purple-400 font-mono">${p.r4_a2 ? p.r4_a2.toLocaleString('es-ES') : '—'}</strong></div>
-          <div class="bg-gray-900 p-2 rounded border border-gray-800"><span class="text-gray-400 block text-[10px]">7★ R4 Asc 1 (x200)</span><strong class="text-purple-300 font-mono">${p.r4_a1 ? p.r4_a1.toLocaleString('es-ES') : '—'}</strong></div>
-          <div class="bg-gray-900 p-2 rounded border border-gray-800"><span class="text-gray-400 block text-[10px]">7★ Rango 4 (x200)</span><strong class="text-sky-300 font-mono">${p.r4_base ? p.r4_base.toLocaleString('es-ES') : '—'}</strong></div>
-        `;
+        pVals.innerHTML = [6, 5, 4].map(rank => `
+          <section>
+            <h5 class="text-amber-300 font-bold mb-1.5">7★ Rango ${rank} (x200)</h5>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              ${[4, 3, 2, 1, 0].map(level => {
+                const value = p[`r${rank}_${level ? 'a' + level : 'base'}`];
+                return `<div class="bg-gray-900 p-2 rounded border border-gray-800"><span class="text-gray-400 block text-[10px]">${level ? 'Asc ' + level : 'Base'}</span><strong class="text-amber-300 font-mono">${value ? value.toLocaleString('es-ES') : '—'}</strong></div>`;
+              }).join('')}
+            </div>
+          </section>`).join('');
       } else {
         pBox.classList.add('hidden');
       }
@@ -1887,7 +1890,7 @@
       const source = document.getElementById('detailPrestigeSource');
       if (synced && state.updatedAt) {
         const checked = new Date(state.updatedAt).toLocaleString('es-ES');
-        source.innerText = `Fuente: mcoc.gg · ${state.fresh ? 'Comprobado' : 'Última copia válida'}: ${checked}`;
+        source.innerText = `Fuente: mcoc.gg · ${state.fresh ? 'Comprobado' : 'Última copia válida'}: ${checked}${state.error ? ' · No se pudo actualizar; se reintentará automáticamente' : ''}${(!synced.r4_base || !synced.r5_base) && (synced.r4_base || synced.r5_base || synced.r6_base) ? ' · La fuente tiene rangos sin datos (—)' : ''}`;
       } else {
         source.innerText = 'Prestigio guardado · Sin conexión actual con mcoc.gg';
       }
@@ -2015,5 +2018,6 @@
   </script>
 </body>
 </html>
+
 
 

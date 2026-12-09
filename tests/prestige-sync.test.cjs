@@ -10,7 +10,7 @@ const reply = data => ({ok: true, json: async () => data});
 const memory = () => {let saved; return {getItem: () => saved, setItem: (_, value) => {saved = value;}};};
 
 test('matches mcoc.gg rounding for all six values; no ascension when unavailable', () => {
-  assert.deepEqual(prestige(validate(fixture())[0]), {
+  assert.deepEqual(Object.fromEntries(['r4_base','r4_a1','r4_a2','r5_base','r5_a1','r5_a2'].map(k => [k, prestige(validate(fixture())[0])[k]])), {
     r4_base:33880,r4_a1:36590,r4_a2:39520,r5_base:40150,r5_a1:43360,r5_a2:46830
   });
   const payload = fixture(); payload.data[0].ascend = false;
@@ -91,4 +91,64 @@ test('visible pages refresh every five minutes and resume after a hidden tab', a
     client.stop(); global.setInterval=originalInterval; global.clearInterval=originalClear;
     Date.now=originalNow; delete global.document;
   }
+});
+
+
+const modernFixture = () => ({data: fixture().data.map(c => ({...c, pi: 45660, pi_75: 39010, pi_74: 32910}))});
+
+test('current schema separates rank 6 from rank 5 and matches Ebony Maw at every ascension', () => {
+  const p = prestige(validate(modernFixture())[0]);
+  assert.deepEqual(p, {
+    r6_base:45660,r6_a1:49310,r6_a2:53250,r6_a3:57510,r6_a4:62110,
+    r5_base:39010,r5_a1:42130,r5_a2:45500,r5_a3:49140,r5_a4:53070,
+    r4_base:32910,r4_a1:35540,r4_a2:38380,r4_a3:41450,r4_a4:44760
+  });
+});
+
+test('missing Hercules rank 4 does not prevent other champions or its known ranks updating', async () => {
+  const payload = modernFixture();
+  delete payload.data[1].pi_74;
+  const client = createClient({storage:memory(),fetch:async()=>reply(payload)});
+  await client.refresh();
+  assert.equal(client.getState().fresh,true);
+  assert.equal(client.getState().incomplete,1);
+  assert.equal(client.get('Doctor Doom').r5_a2,45500);
+  assert.equal(client.get('Champion 1').r4_base,0);
+  assert.equal(client.get('Champion 1').r4_a4,0);
+  assert.equal(client.get('Champion 1').r6_base,45660);
+  delete payload.data[1].pi_75;
+  await client.refresh();
+  assert.equal(client.get('Champion 1').r5_base,0); // Never substitute rank 6 for missing rank 5.
+});
+
+test('ascend_max limits apply separately to every rank', () => {
+  for (const limit of [1,2,3,4,'2']) {
+    const payload=modernFixture();payload.data[0].ascend_max=limit;
+    const p=prestige(validate(payload)[0]);
+    for (const rank of [4,5,6]) for (let level=1;level<=4;level++) {
+      assert.equal(p[`r${rank}_a${level}`]>0,level<=Number(limit));
+    }
+  }
+  const payload=modernFixture();payload.data[0].ascend=false;
+  const p=prestige(validate(payload)[0]);
+  for (const key of Object.keys(p).filter(k=>k.includes('_a'))) assert.equal(p[key],0);
+});
+
+test('v1 offline cache retains its original ranks then upgrades to v2 without double scaling', async () => {
+  const values = new Map([['theshori.mcoc-prestige.v1',JSON.stringify({...fixture(),updatedAt:'2026-12-05T00:16:07Z'})]]);
+  const storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
+  global.document={visibilityState:'visible',addEventListener(){},removeEventListener(){}};
+  let offline=true;
+  const client=createClient({storage,fetch:async()=>{if(offline)throw Error('offline');return reply(modernFixture());}});
+  try {
+    client.start();await client.refresh();
+    assert.equal(client.get('Doctor Doom').r5_base,40150);
+    assert.equal(client.get('Doctor Doom').r6_base,0);
+    assert.equal(client.get('Doctor Doom').r5_a3,0);
+    offline=false;await client.refresh();
+    assert.equal(client.get('Doctor Doom').r5_base,39010);
+    assert.equal(client.get('Doctor Doom').r6_base,45660);
+    const saved=JSON.parse(values.get('theshori.mcoc-prestige.v2'));
+    assert.deepEqual(prestige(validate(saved)[0]),client.get('Doctor Doom'));
+  } finally {client.stop();delete global.document;}
 });
