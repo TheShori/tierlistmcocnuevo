@@ -116,6 +116,7 @@
         } catch (error) {
           state.fresh = false;
           state.error = error.message;
+          if (root.console?.warn) root.console.warn('mcoc.gg prestige update failed:', error.message);
         } finally {
           clearTimeout(timeout);
         }
