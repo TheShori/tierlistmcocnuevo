@@ -38,9 +38,58 @@
     ::-webkit-scrollbar-track { background: #0b0c10; }
     ::-webkit-scrollbar-thumb { background: #262936; border-radius: 4px; }
     ::-webkit-scrollbar-thumb:hover { background: #3f445a; }
+
+    /* Narrow screens, including the viewport of an embedded page. */
+    .mobile-view-switch { display: none; }
+    @media (max-width: 1023px) {
+      body { height: 100vh; height: 100dvh; min-width: 0; }
+      body > header { padding: 12px; gap: 10px; }
+      body > header > div { min-width: 0; max-width: 100%; flex-wrap: wrap; gap: 8px; }
+      body > header > div:first-child > span:first-child { font-size: 16px; letter-spacing: .03em; overflow-wrap: anywhere; }
+      body > header button { min-height: 38px; }
+      .mobile-view-switch { display: flex; flex-shrink: 0; gap: 8px; padding: 8px 12px; background: #111827; border-bottom: 1px solid #263044; }
+      .mobile-view-switch button { flex: 1; min-height: 42px; border: 1px solid #374151; border-radius: 10px; color: #d1d5db; font-size: 14px; font-weight: 700; }
+      .mobile-view-switch button[aria-pressed="true"] { background: #6d28d9; border-color: #a78bfa; color: white; }
+      #filtersSection { padding: 12px; max-height: 35vh; max-height: 35dvh; }
+      #filtersSection button { min-height: 34px; font-size: 12px; text-align: left; }
+      #appLayout { min-width: 0; }
+      #tiersScrollArea { width: 100%; min-width: 0; padding: 10px; overflow-x: hidden; }
+      #tiersContainer { min-width: 0; width: 100%; padding-bottom: 24px; }
+      #tiersContainer > section { padding: 10px; }
+      #tiersContainer > section + section { margin-top: 18px; }
+      #tiersContainer .tier-class-headers { display: none; }
+      #tiersContainer .tier-columns { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+      .tier-columns > .drop-zone { min-width: 0; }
+      .tier-columns > .drop-zone::before { content: attr(data-label); display: block; padding: 6px 2px 8px; color: var(--class-color); font-size: 11px; font-weight: 800; text-align: center; letter-spacing: .03em; }
+      .tier-columns > [data-clase="Mutante"] { --class-color: #facc15; }
+      .tier-columns > [data-clase="Habil"] { --class-color: #f87171; }
+      .tier-columns > [data-clase="Cientifico"] { --class-color: #4ade80; }
+      .tier-columns > [data-clase="Mistico"] { --class-color: #c084fc; }
+      .tier-columns > [data-clase="Cosmico"] { --class-color: #7dd3fc; }
+      .tier-columns > [data-clase="Tecnologico"] { --class-color: #60a5fa; }
+      #appLayout .char-card { min-width: 0; min-height: 48px; padding: 7px; gap: 6px; }
+      .char-card > span { min-width: 0; white-space: normal; overflow-wrap: anywhere; font-size: 12px; line-height: 1.3; }
+      .char-card > img, .char-card > div:first-child { width: 28px; height: 28px; }
+      #sidebarBench { display: none; width: 100%; min-width: 0; padding: 12px; border-left: 0; overflow-y: auto; }
+      #sidebarBench > div { flex: 0 0 auto; }
+      #sidebarBench > div > div:first-child > span:first-child { font-size: 14px; }
+      #sidebarBench .drop-zone { flex: none; overflow: visible; }
+      #sidebarBench .char-card > span { font-size: 14px; }
+      body[data-mobile-view="news"] #tiersScrollArea { display: none; }
+      body[data-mobile-view="news"] #sidebarBench { display: flex; }
+      #detailModal, #formModal, #analyticsModal, #tagsManagerModal { padding: 8px; }
+      #detailModal > div { max-height: calc(100dvh - 16px); display: flex; flex-direction: column; }
+      #detailModal > div > div:first-child { flex-shrink: 0; padding: 14px; }
+      #detailModal > div > div:nth-child(2) { min-height: 0; padding: 12px; }
+      #formModal > div { padding: 16px; max-height: calc(100dvh - 16px); }
+      #formModal input, #formModal select, #formModal textarea, #loginModal input { font-size: 16px; }
+    }
+    @media (max-width: 639px) {
+      #tiersContainer .tier-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
   </style>
 </head>
-<body class="h-screen overflow-hidden flex flex-col">
+<body class="h-screen overflow-hidden flex flex-col" data-mobile-view="tiers">
 
   <!-- BARRA SUPERIOR -->
   <header class="bg-gray-900/95 backdrop-blur border-b border-gray-800 px-6 py-3 flex flex-wrap justify-between items-center gap-3 flex-shrink-0 z-30">
@@ -54,7 +103,7 @@
     </div>
 
     <div class="flex items-center gap-2.5">
-      <button onclick="toggleFilterPanel()" id="btnToggleFilters" class="bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-300 px-3 py-1.5 rounded-lg text-xs font-medium transition">
+      <button onclick="toggleFilterPanel()" id="btnToggleFilters" aria-controls="filtersSection" aria-expanded="true" class="bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-300 px-3 py-1.5 rounded-lg text-xs font-medium transition">
         🔼 Ocultar Filtros
       </button>
 
@@ -94,8 +143,13 @@
     </div>
   </section>
 
+  <nav class="mobile-view-switch" aria-label="Vista de la Tier List">
+    <button type="button" id="mobileViewTiers" aria-controls="tiersScrollArea" aria-pressed="true" onclick="setMobileView('tiers')">Tier List</button>
+    <button type="button" id="mobileViewNews" aria-controls="sidebarBench" aria-pressed="false" onclick="setMobileView('news')">Novedades</button>
+  </nav>
+
   <!-- TABLERO TIER LIST -->
-  <div class="flex flex-1 min-h-0 overflow-hidden">
+  <div id="appLayout" class="flex flex-1 min-h-0 overflow-hidden">
     <main id="tiersScrollArea" class="flex-1 h-full p-4 md:p-6 overflow-y-auto overflow-x-auto">
       <div id="tiersContainer" class="space-y-8 min-w-[1000px] max-w-[1600px] mx-auto pb-12"></div>
     </main>
@@ -1208,11 +1262,18 @@
       };
     }
 
+    function setMobileView(view) {
+      document.body.dataset.mobileView = view === 'news' ? 'news' : 'tiers';
+      document.getElementById('mobileViewTiers').setAttribute('aria-pressed', String(view !== 'news'));
+      document.getElementById('mobileViewNews').setAttribute('aria-pressed', String(view === 'news'));
+    }
+
     function toggleFilterPanel() {
       const sec = document.getElementById('filtersSection');
       const btn = document.getElementById('btnToggleFilters');
       const isHidden = sec.classList.toggle('hidden');
       btn.innerText = isHidden ? '🔽 Mostrar Filtros' : '🔼 Ocultar Filtros';
+      btn.setAttribute('aria-expanded', String(!isHidden));
     }
 
     function sortGameTags(tagArray) {
@@ -1356,7 +1417,7 @@
         tierSection.appendChild(tierBanner);
 
         const classHeadersGrid = document.createElement('div');
-        classHeadersGrid.className = 'grid grid-cols-6 gap-2.5 text-center font-bold text-xs uppercase tracking-wider';
+        classHeadersGrid.className = 'tier-class-headers grid grid-cols-6 gap-2.5 text-center font-bold text-xs uppercase tracking-wider';
         CLASES.forEach(cl => {
           const chHeader = document.createElement('div');
           chHeader.className = `${cl.headerStyle} p-2 rounded-lg border`;
@@ -1366,13 +1427,14 @@
         tierSection.appendChild(classHeadersGrid);
 
         const columnsGrid = document.createElement('div');
-        columnsGrid.className = 'grid grid-cols-6 gap-2.5';
+        columnsGrid.className = 'tier-columns grid grid-cols-6 gap-2.5';
 
         CLASES.forEach(cl => {
           const cell = document.createElement('div');
           cell.className = 'drop-zone bg-gray-950/60 rounded-xl p-1.5 border border-gray-800/70 space-y-1.5 flex flex-col';
           cell.dataset.tier = tier.id;
           cell.dataset.clase = cl.id;
+          cell.dataset.label = cl.label;
 
           const cellChars = characters.filter(c => c.tier === tier.id && c.clase === cl.id && matchesFilters(c));
           cellChars.forEach(ch => cell.appendChild(createCharCard(ch)));
@@ -2027,11 +2089,13 @@
       document.getElementById('detailModal').classList.remove('flex');
     }
 
+    if (window.matchMedia('(max-width: 1023px)').matches) toggleFilterPanel();
     initData();
     prestigeSync?.start();
   </script>
 </body>
 </html>
+
 
 
 
