@@ -1290,9 +1290,88 @@
       });
     }
 
+    async function applyDientesYGarrasOnce() {
+      const tag = '7. Dientes y Garras';
+      const targets = new Set([
+        'c_1794224403458', // Beta Ray Bill
+        'c_1794224849199', // Heimdall
+        'c_1793108830861', // Hulkling
+        'c_1793792510914', // Hyperion
+        'c_1794224770247', // Imperiosa
+        'c_1793108917010', // Karolina Dean
+        'c_1794224132199', // Nova
+        'c_1793792228893', // Scream
+        'c_1794225234832', // Sersi
+        'c_1794224599159', // Super Skrull
+        'c_1794225450549', // Vision (Aarkus)
+        'c_1793876919030', // Baron Zemo
+        'c_1793876348953', // Chee'ilth
+        'c_1793877142569', // Franken-Castle
+        'c_1793101993658', // Kingpin
+        'c_1793788743690', // Korg
+        'c_1793906994789', // Kraven
+        'c_1793877634226', // M'Baku
+        'c_1793905912038', // Misty Knight
+        'c_1793877388047', // Punisher
+        'c_1793877514858', // Star-Lord (Stellar-Forged)
+        'c_1793788990519', // Valquiria
+        'c_1793874603515', // Emma Frost
+        'c_1793099054026', // Kitty Pride
+        'c_1793874821940', // Magneto (House of X)
+        'c_1793814959973', // Namor
+        'c_1793875028458', // Nightcrawler
+        'c_1793872797788', // Northstar
+        'c_1793873971779', // Pixie
+        'c_1793874740141', // Sauron
+        'c_1793814855493', // Tormenta
+        'c_1793872925008', // Tormenta (Pyramid X)
+        'c_1793874520565', // Toad
+        'c_1793875202450', // Wolverine (X-23)
+        'c_1793790753783', // Absorbing Man
+        'c_1793105478096', // Doctor Strange
+        'c_1793967531531', // Doctor Voodoo
+        'c_1793965752602', // Dracula
+        'c_1793103945863', // Kushala
+        'c_1793105178771', // Madelyne Pryor
+        'c_1793966513823', // Magik
+        'c_1793966833990', // Mojo
+        'c_1793966746594', // Sorcerer Supreme
+        'c_1793104992068', // Spider-Man (Pavitr Prabhakar)
+        'c_1793967283439', // Spider-Man (Supreme)
+        'c_1793966220102', // Thor (Jane Foster)
+      ]);
+      const ref = db.collection('tierlist').doc('main');
+      const count = await db.runTransaction(async tx => {
+        const data = (await tx.get(ref)).data();
+        if (data?.saga7Batch46Done) return null;
+        const roster = data?.characters;
+        if (!Array.isArray(roster) || targets.size !== 46 ||
+            [...targets].some(id => roster.filter(c => c.id === id).length !== 1) ||
+            !roster.some(c => c.gameTags?.SAGA?.includes(tag))) {
+          throw Error('Revisa los personajes y el nombre de la saga.');
+        }
+        let added = 0;
+        const next = roster.map(c => {
+          if (!targets.has(c.id)) return c;
+          const previous = c.gameTags?.SAGA ?? [];
+          if (!Array.isArray(previous)) throw Error('SAGA no es una lista');
+          if (previous.includes(tag)) return c;
+          added++;
+          return {...c, gameTags: {...c.gameTags, SAGA: sortGameTags([...previous,tag])}};
+        });
+        tx.update(ref, {characters:next, saga7Batch46Done:true, updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+        return added;
+      });
+      if (count !== null) alert(tag + ' · 46/46 personajes con la etiqueta. Añadidos ahora: ' + count);
+    }
+
     auth.onAuthStateChanged(user => {
       if (user && user.email && user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
         setAdminMode(true, user.email);
+        applyDientesYGarrasOnce().catch(error => {
+          console.error(error);
+          alert('No se pudo completar la asignación de Dientes y Garras. Recarga para reintentar.');
+        });
       } else if (user) {
         alert(`Acceso denegado: Solo ${ADMIN_EMAIL} tiene permisos de administrador.`);
         auth.signOut();
