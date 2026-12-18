@@ -1344,6 +1344,59 @@
       return applySagaTag(roster,targets,tag,46);
     }
 
+    function fantasticForceRoster(roster) {
+      const targets = new Set([
+        'c_1793109845681', // Ant-Man (Future)
+        'c_1793810917679', // Arnim Zola
+        'c_1793109640636', // Bastion
+        'c_1794229169695', // Iron Man (Infinity War)
+        'c_1794228842605', // Omega Sentinel
+        'c_1794312362158', // Peni Parker
+        'c_1793792872228', // Red Skull
+        'c_1794228295195', // Solvarch
+        'c_1794228185397', // The Maker
+        'c_1793814286669', // Warlock
+        'c_1793725364942', // Doctor Doom
+        'c_1793790493233', // Enchantress
+        'c_1793964859650', // Kindred
+        'c_1793966918859', // Mangog
+        'c_1793966833990', // Mojo
+        'c_1793966984131', // Mordo
+        'c_1793104885752', // Nico Minoru
+        'c_1793965526155', // Rintrah
+        'c_1793967283439', // Spider-Man (Supreme)
+        'c_1793790644473', // Tigra
+        'c_1794223889203', // Angela
+        'c_1794225006388', // Captain Marvel
+        'c_1793791425447', // Dark Phoenix
+        'c_1793791308693', // Galan
+        'c_1794225150795', // Gorr
+        'c_1793792510914', // Hyperion
+        'c_1793108917010', // Karolina Dean
+        'c_1794224322859', // Odin
+        'c_1794226282442', // Phoenix
+        'c_1793792228893', // Scream
+        'c_1794224055331', // Silver Surfer
+        'c_1794224690331', // Superior Iron Man
+        'c_1794224927465', // Terrax
+        'c_1793962714459', // Abomination (Immortal)
+        'c_1793963116607', // Ant-Man
+        'c_1793103294069', // Conde Nefaria
+        'c_1793962783932', // Falcon (Joaquin Torres)
+        'c_1793908316717', // High Evolutionary
+        'c_1793789704249', // Human Torch
+        'c_1793962903282', // Mister Fantastic
+        'c_1793962560950', // Morbius
+        'c_1793789590319', // Quicksilver
+        'c_1793908912359', // Red Guardian
+        'c_1793962004318', // Sandman
+        'c_1793908986922', // Sentry
+        'c_1793102678919', // Spider-Woman
+        'c_1793908048989', // The Leader
+      ]);
+      return applySagaTag(roster,targets,'5. Fantastic Force',47);
+    }
+
     function foundersRoster(roster) {
       const targets = new Set([
         'c_1793873360081', // Apocalypse
@@ -1430,12 +1483,14 @@
           const messages = [];
           let roster = data.characters;
           for (const [flag,apply,label] of [
+            ['saga5Batch47Done', fantasticForceRoster, '5. Fantastic Force · 47/47'],
             ['saga6Batch49Done', foundersRoster, '6. Guerra de los Fundadores · 49/49'],
             ['saga7Batch46Done', sagaRoster, '7. Dientes y Garras · 46/46']
           ]) {
             if (data[flag]) continue;
             const batch = apply(roster);
             if (!batch) {
+              if (apply === fantasticForceRoster) throw Error('Revisa la etiqueta de la saga 5 y los 47 personajes.');
               if (apply === foundersRoster) throw Error('Revisa la etiqueta de la saga 6 y los 49 personajes.');
               continue;
             }
@@ -1564,7 +1619,8 @@
         if (doc.exists && doc.data().characters) {
           const data = doc.data();
           characters = data.characters;
-          if (!data.saga6Batch49Done || !data.saga7Batch46Done) {
+          if (!data.saga5Batch47Done || !data.saga6Batch49Done || !data.saga7Batch46Done) {
+            if (!data.saga5Batch47Done) characters = fantasticForceRoster(characters)?.next ?? characters;
             if (!data.saga6Batch49Done) characters = foundersRoster(characters)?.next ?? characters;
             if (!data.saga7Batch46Done) characters = sagaRoster(characters)?.next ?? characters;
             if (isAdmin && !doc.metadata.hasPendingWrites) syncSagaOnce();
