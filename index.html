@@ -1344,6 +1344,102 @@
       return applySagaTag(roster,targets,tag,46);
     }
 
+    function gloriousGamesRoster(roster) {
+      if (!Array.isArray(roster)) return null;
+      const rocket = roster.find(c => /^(rocket( racco?on)?|mapache cohete)$/i.test(c.name.trim()) || /\/rocket\.png($|\?)/i.test(c.img));
+      const rocketId = rocket?.id || 'c_rocket_raccoon_saga3';
+      if (!rocket) {
+        roster = [...roster, {
+          id:rocketId, name:'Rocket Raccoon', clase:'Tecnologico',
+          tier:'BENCH', subBench:'bench1', prestige:{}, tierTags:[], tags:[],
+          gameTags:{}, notes:'', youtube:'', img:'https://cocpit-cdn.nyc3.cdn.digitaloceanspaces.com/2026.11.03/images/portraits_small/rocket.png'
+        }];
+      }
+      const targets = new Set([
+        rocketId,
+        'c_1793814458599', // Bishop
+        'c_1793874166390', // Cable
+        'c_1793814754152', // Dani Moonstar
+        'c_1793787895198', // Domino
+        'c_1793787068352', // Dust
+        'c_1793874603515', // Emma Frost
+        'c_1793874441686', // Havok
+        'c_1793109975297', // Magneto
+        'c_1793098962538', // Mister Siniestro
+        'c_1793814959973', // Namor
+        'c_1793872998397', // Negasonic
+        'c_1793872797788', // Northstar
+        'c_1793875700340', // Old Man Logan
+        'c_1793874955722', // Omega Red
+        'c_1793814563898', // Professor X
+        'c_1793875094957', // Sabretooth
+        'c_1793874740141', // Sauron
+        'c_1793872925008', // Tormenta (Pyramid X)
+        'c_1793874520565', // Toad
+        'c_1793110818339', // Wolverine Arma X
+        'c_1793790753783', // Absorbing Man
+        'c_1793965904143', // Black Widow (Claire Voyant)
+        'c_1793964458852', // Diablo
+        'c_1793967611136', // Dragon Man
+        'c_1793964983243', // Ebony Maw
+        'c_1793790493233', // Enchantress
+        'c_1793103945863', // Kushala
+        'c_1793965438297', // Man-Thing
+        'c_1793966918859', // Mangog
+        'c_1793967711378', // Mephisto
+        'c_1793966984131', // Mordo
+        'c_1793965526155', // Rintrah
+        'c_1793964757513', // Sasquatch
+        'c_1793967472647', // Scarlet Witch
+        'c_1793790573408', // Shathra
+        'c_1793966746594', // Sorcerer Supreme
+        'c_1793965244850', // Destructor
+        'c_1793966107857', // White Tiger
+        'c_1793964674153', // Wiccan
+        'c_1793965680329', // Wong
+        'c_1794227799830', // Arcade
+        'c_1794230157639', // Civil Warrior
+        'c_1794229837837', // Doctor Octopus
+        'c_1794228904124', // Howard The Duck
+        'c_1794228483033', // Hulkbuster
+        'c_1793792978336', // Iron Man (Infamous)
+        'c_1794228100399', // Ironheart
+        'c_1793813969453', // Jack O'Lantern
+        'c_1794227494062', // Lady Deathstrike
+        'c_1794229592931', // Mysterio
+        'c_1794228842605', // Omega Sentinel
+        'c_1794312362158', // Peni Parker
+        'c_1793792872228', // Red Skull
+        'c_1794227876629', // Sentinel
+        'c_1793810740031', // Shocker
+        'c_1793792744118', // Shuri
+        'c_1794227628394', // Ultron
+        'c_1794229422732', // Vision (Deathless)
+        'c_1794228403062', // Viv Vision
+        'c_1793109424055', // Yondu
+        'c_1793962714459', // Abomination (Immortal)
+        'c_1793908241998', // Anti-Venom
+        'c_1793962172361', // Captain America (Infinity War)
+        'c_1793908616248', // Cassie Lang
+        'c_1793103294069', // Conde Nefaria
+        'c_1793962483846', // Hulk (Immortal)
+        'c_1793907786520', // Jessica Jones
+        'c_1793962246446', // Joe Fixit
+        'c_1793907696018', // Luke Cage
+        'c_1793962903282', // Mister Fantastic
+        'c_1793907502347', // Mister Negative
+        'c_1793962560950', // Morbius
+        'c_1793962004318', // Sandman
+        'c_1793103473915', // She-Hulk Deathless
+        'c_1793789502456', // Silk
+        'c_1793962329259', // Spider-Man 2099
+        'c_1793961923179', // Spider-Punk
+        'c_1793908048989', // The Leader
+        'c_1793907940727', // Void
+      ]);
+      return applySagaTag(roster,targets,'3. Juegos Gloriosos',80);
+    }
+
     function darkPhoenixRoster(roster) {
       const targets = new Set([
         'c_1793791905392', // Adam Warlock
@@ -1573,6 +1669,7 @@
           const messages = [];
           let roster = data.characters;
           for (const [flag,apply,label] of [
+            ['saga3Batch80Done', gloriousGamesRoster, '3. Juegos Gloriosos · 80/80'],
             ['saga4Batch84Done', darkPhoenixRoster, '4. Dark Phoenix · 84/84'],
             ['saga5Batch47Done', fantasticForceRoster, '5. Fantastic Force · 47/47'],
             ['saga6Batch49Done', foundersRoster, '6. Guerra de los Fundadores · 49/49'],
@@ -1581,6 +1678,7 @@
             if (data[flag]) continue;
             const batch = apply(roster);
             if (!batch) {
+              if (apply === gloriousGamesRoster) throw Error('Revisa la etiqueta de la saga 3 y los 80 personajes.');
               if (apply === darkPhoenixRoster) throw Error('Revisa la etiqueta de la saga 4 y los 84 personajes.');
               if (apply === fantasticForceRoster) throw Error('Revisa la etiqueta de la saga 5 y los 47 personajes.');
               if (apply === foundersRoster) throw Error('Revisa la etiqueta de la saga 6 y los 49 personajes.');
@@ -1711,7 +1809,8 @@
         if (doc.exists && doc.data().characters) {
           const data = doc.data();
           characters = data.characters;
-          if (!data.saga4Batch84Done || !data.saga5Batch47Done || !data.saga6Batch49Done || !data.saga7Batch46Done) {
+          if (!data.saga3Batch80Done || !data.saga4Batch84Done || !data.saga5Batch47Done || !data.saga6Batch49Done || !data.saga7Batch46Done) {
+            if (!data.saga3Batch80Done) characters = gloriousGamesRoster(characters)?.next ?? characters;
             if (!data.saga4Batch84Done) characters = darkPhoenixRoster(characters)?.next ?? characters;
             if (!data.saga5Batch47Done) characters = fantasticForceRoster(characters)?.next ?? characters;
             if (!data.saga6Batch49Done) characters = foundersRoster(characters)?.next ?? characters;
