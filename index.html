@@ -1344,6 +1344,84 @@
       return applySagaTag(roster,targets,tag,46);
     }
 
+    function xMagicaRoster(roster) {
+      const targets = new Set([
+        'c_1793814458599', // Bishop
+        'c_1793787681688', // Coloso
+        'c_1793814754152', // Dani Moonstar
+        'c_1793787895198', // Domino
+        'c_1793787068352', // Dust
+        'c_1793874603515', // Emma Frost
+        'c_1793874664774', // Gambito
+        'c_1793874441686', // Havok
+        'c_1793873301118', // Iceman
+        'c_1793875455007', // Jubilee
+        'c_1793814959973', // Namor
+        'c_1793875028458', // Nightcrawler
+        'c_1793814563898', // Professor X
+        'c_1793874740141', // Sauron
+        'c_1793872925008', // Tormenta (Pyramid X)
+        'c_1793874363017', // Stryfe
+        'c_1793875273766', // Sunspot
+        'c_1793874520565', // Toad
+        'c_1793110818339', // Wolverine Arma X
+        'c_1793907940727', // Void
+        'c_1793965904143', // Black Widow (Claire Voyant)
+        'c_1793967531531', // Doctor Voodoo
+        'c_1793967611136', // Dragon Man
+        'c_1793965135913', // Guillotine (Deathless)
+        'c_1793103945863', // Kushala
+        'c_1793965337765', // Longshot
+        'c_1793966513823', // Magik
+        'c_1793965438297', // Man-Thing
+        'c_1793966833990', // Mojo
+        'c_1793967187949', // Scarlet Witch (Classic)
+        'c_1793966746594', // Sorcerer Supreme
+        'c_1793967283439', // Spider-Man (Supreme)
+        'c_1793967083195', // Symbiote Supreme
+        'c_1793965244850', // Destructor
+        'c_1793965603424', // Hood
+        'c_1793964589569', // Werewolf By Night
+        'c_1793966107857', // White Tiger
+        'c_1793964674153', // Wiccan
+        'c_1793791905392', // Adam Warlock
+        'c_1794224508423', // Corvus Glaive
+        'c_1793791222053', // Cosmic Ghost Rider
+        'c_1794224233325', // Gladiator
+        'c_1794225150795', // Gorr
+        'c_1794226182606', // King Groot (Deathless)
+        'c_1794224132199', // Nova
+        'c_1794224322859', // Odin
+        'c_1794226282442', // Phoenix
+        'c_1794226452282', // Red Goblin
+        'c_1794225234832', // Sersi
+        'c_1794224055331', // Silver Surfer
+        'c_1794224599159', // Super Skrull
+        'c_1794226624065', // The Champion
+        'c_1793108358729', // Serpiente
+        'c_1794225450549', // Vision (Aarkus)
+        'c_1793905379843', // Agente Venom
+        'c_1793876919030', // Baron Zemo
+        'c_1793788455820', // Black Panther (Civil War)
+        'c_1793906353467', // Black Widow (Deadly Origin)
+        'c_1793905807434', // Blade
+        'c_1793788848070', // Bullseye
+        'c_1793876434381', // Crossbones
+        'c_1793905453608', // Elsa Bloodstone
+        'c_1793788541790', // Hit-Monkey
+        'c_1793876641761', // Jabari Panther
+        'c_1793788322473', // Kate Bishop
+        'c_1793905643376', // Killmonger
+        'c_1793101993658', // Kingpin
+        'c_1793906994789', // Kraven
+        'c_1793788183469', // Masacre
+        'c_1793102288488', // Nick Fury
+        'c_1793906648174', // Squirrel Girl
+        'c_1793907607987', // Thing
+      ]);
+      return applySagaTag(roster,targets,'1. X-Magica',72);
+    }
+
     function arcadeGamesRoster(roster) {
       if (!Array.isArray(roster)) return null;
       const miles = roster.find(c => /miles morales/i.test(c.name) || /\/spiderman_morales\.png($|\?)/i.test(c.img));
@@ -1759,6 +1837,7 @@
           const messages = [];
           let roster = data.characters;
           for (const [flag,apply,label] of [
+            ['saga1Batch72Done', xMagicaRoster, '1. X-Magica · 72/72'],
             ['saga2Batch74Done', arcadeGamesRoster, '2. Arcade Games · 74/74'],
             ['saga3Batch80Done', gloriousGamesRoster, '3. Juegos Gloriosos · 80/80'],
             ['saga4Batch84Done', darkPhoenixRoster, '4. Dark Phoenix · 84/84'],
@@ -1769,6 +1848,7 @@
             if (data[flag]) continue;
             const batch = apply(roster);
             if (!batch) {
+              if (apply === xMagicaRoster) throw Error('Revisa la etiqueta de la saga 1 y los 72 personajes.');
               if (apply === arcadeGamesRoster) throw Error('Revisa la etiqueta de la saga 2 y los 74 personajes.');
               if (apply === gloriousGamesRoster) throw Error('Revisa la etiqueta de la saga 3 y los 80 personajes.');
               if (apply === darkPhoenixRoster) throw Error('Revisa la etiqueta de la saga 4 y los 84 personajes.');
@@ -1901,7 +1981,8 @@
         if (doc.exists && doc.data().characters) {
           const data = doc.data();
           characters = data.characters;
-          if (!data.saga2Batch74Done || !data.saga3Batch80Done || !data.saga4Batch84Done || !data.saga5Batch47Done || !data.saga6Batch49Done || !data.saga7Batch46Done) {
+          if (!data.saga1Batch72Done || !data.saga2Batch74Done || !data.saga3Batch80Done || !data.saga4Batch84Done || !data.saga5Batch47Done || !data.saga6Batch49Done || !data.saga7Batch46Done) {
+            if (!data.saga1Batch72Done) characters = xMagicaRoster(characters)?.next ?? characters;
             if (!data.saga2Batch74Done) characters = arcadeGamesRoster(characters)?.next ?? characters;
             if (!data.saga3Batch80Done) characters = gloriousGamesRoster(characters)?.next ?? characters;
             if (!data.saga4Batch84Done) characters = darkPhoenixRoster(characters)?.next ?? characters;
