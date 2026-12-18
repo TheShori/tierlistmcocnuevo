@@ -1344,6 +1344,96 @@
       return applySagaTag(roster,targets,tag,46);
     }
 
+    function arcadeGamesRoster(roster) {
+      if (!Array.isArray(roster)) return null;
+      const miles = roster.find(c => /miles morales/i.test(c.name) || /\/spiderman_morales\.png($|\?)/i.test(c.img));
+      const milesId = miles?.id || 'c_spiderman_morales_saga2';
+      if (!miles) {
+        roster = [...roster, {
+          id:milesId, name:'Spider-Man (Miles Morales)', clase:'Cientifico',
+          tier:'BENCH', subBench:'bench1', prestige:{}, tierTags:[], tags:[],
+          gameTags:{}, notes:'', youtube:'', img:'https://cocpit-cdn.nyc3.cdn.digitaloceanspaces.com/2026.11.03/images/portraits_small/spiderman_morales.png'
+        }];
+      }
+      const targets = new Set([
+        milesId,
+        'c_1793109845681', // Ant-Man (Future)
+        'c_1794227799830', // Arcade
+        'c_1794228990290', // Captain America (Sam Wilson)
+        'c_1794229737633', // Darkhawk
+        'c_1794230354065', // Green Goblin
+        'c_1794227323624', // Guardian
+        'c_1794228759473', // Guillotine 2099
+        'c_1794228483033', // Hulkbuster
+        'c_1793792978336', // Iron Man (Infamous)
+        'c_1794229169695', // Iron Man (Infinity War)
+        'c_1794229592931', // Mysterio
+        'c_1794228842605', // Omega Sentinel
+        'c_1794312362158', // Peni Parker
+        'c_1793109528381', // Prowler
+        'c_1793810740031', // Shocker
+        'c_1793792744118', // Shuri
+        'c_1794227710782', // Spider-Man (Stark Enhanced)
+        'c_1794227628394', // Ultron
+        'c_1793875361817', // Wolverine
+        'c_1793908616248', // Cassie Lang
+        'c_1793962483846', // Hulk (Immortal)
+        'c_1793963494872', // Invisible Woman
+        'c_1793907786520', // Jessica Jones
+        'c_1793908143392', // M.O.D.O.K.
+        'c_1793962903282', // Mister Fantastic
+        'c_1793907502347', // Mister Negative
+        'c_1793789590319', // Quicksilver
+        'c_1793908912359', // Red Guardian
+        'c_1793103622175', // Scorpion
+        'c_1793103765859', // Spider-Ham
+        'c_1793963040516', // Spider-Man (Classic)
+        'c_1793961923179', // Spider-Punk
+        'c_1793962967716', // Spot
+        'c_1793908048989', // The Leader
+        'c_1793907373449', // The Overseer
+        'c_1793791905392', // Adam Warlock
+        'c_1794223889203', // Angela
+        'c_1794225006388', // Captain Marvel
+        'c_1793791222053', // Cosmic Ghost Rider
+        'c_1794224233325', // Gladiator
+        'c_1794225150795', // Gorr
+        'c_1793792510914', // Hyperion
+        'c_1794226182606', // King Groot (Deathless)
+        'c_1793792415186', // Knull
+        'c_1793792136036', // Maestro
+        'c_1793791739308', // Medusa
+        'c_1794224132199', // Nova
+        'c_1794224322859', // Odin
+        'c_1794224055331', // Silver Surfer
+        'c_1794224690331', // Superior Iron Man
+        'c_1794224927465', // Terrax
+        'c_1794223975130', // Venom
+        'c_1793108671234', // Vox
+        'c_1793876111648', // Deadpool
+        'c_1793876809833', // Aegon
+        'c_1793789090815', // Attuma
+        'c_1793876271324', // Black Cat
+        'c_1793906353467', // Black Widow (Deadly Origin)
+        'c_1793905807434', // Blade
+        'c_1793788848070', // Bullseye
+        'c_1793876348953', // Chee'ilth
+        'c_1793876434381', // Crossbones
+        'c_1793906157833', // Daredevil (Hell's Kitchen)
+        'c_1793905562124', // Falcon
+        'c_1793788541790', // Hit-Monkey
+        'c_1793905643376', // Killmonger
+        'c_1793876735855', // Mole Man
+        'c_1793906505415', // Moondragon
+        'c_1793906061441', // Patriota
+        'c_1793906428871', // Silver Sable
+        'c_1793906648174', // Squirrel Girl
+        'c_1793877829583', // Thor (Ragnarok)
+        'c_1793788990519', // Valquiria
+      ]);
+      return applySagaTag(roster,targets,'2. Arcade Games',74);
+    }
+
     function gloriousGamesRoster(roster) {
       if (!Array.isArray(roster)) return null;
       const rocket = roster.find(c => /^(rocket( racco?on)?|mapache cohete)$/i.test(c.name.trim()) || /\/rocket\.png($|\?)/i.test(c.img));
@@ -1669,6 +1759,7 @@
           const messages = [];
           let roster = data.characters;
           for (const [flag,apply,label] of [
+            ['saga2Batch74Done', arcadeGamesRoster, '2. Arcade Games · 74/74'],
             ['saga3Batch80Done', gloriousGamesRoster, '3. Juegos Gloriosos · 80/80'],
             ['saga4Batch84Done', darkPhoenixRoster, '4. Dark Phoenix · 84/84'],
             ['saga5Batch47Done', fantasticForceRoster, '5. Fantastic Force · 47/47'],
@@ -1678,6 +1769,7 @@
             if (data[flag]) continue;
             const batch = apply(roster);
             if (!batch) {
+              if (apply === arcadeGamesRoster) throw Error('Revisa la etiqueta de la saga 2 y los 74 personajes.');
               if (apply === gloriousGamesRoster) throw Error('Revisa la etiqueta de la saga 3 y los 80 personajes.');
               if (apply === darkPhoenixRoster) throw Error('Revisa la etiqueta de la saga 4 y los 84 personajes.');
               if (apply === fantasticForceRoster) throw Error('Revisa la etiqueta de la saga 5 y los 47 personajes.');
@@ -1809,7 +1901,8 @@
         if (doc.exists && doc.data().characters) {
           const data = doc.data();
           characters = data.characters;
-          if (!data.saga3Batch80Done || !data.saga4Batch84Done || !data.saga5Batch47Done || !data.saga6Batch49Done || !data.saga7Batch46Done) {
+          if (!data.saga2Batch74Done || !data.saga3Batch80Done || !data.saga4Batch84Done || !data.saga5Batch47Done || !data.saga6Batch49Done || !data.saga7Batch46Done) {
+            if (!data.saga2Batch74Done) characters = arcadeGamesRoster(characters)?.next ?? characters;
             if (!data.saga3Batch80Done) characters = gloriousGamesRoster(characters)?.next ?? characters;
             if (!data.saga4Batch84Done) characters = darkPhoenixRoster(characters)?.next ?? characters;
             if (!data.saga5Batch47Done) characters = fantasticForceRoster(characters)?.next ?? characters;
