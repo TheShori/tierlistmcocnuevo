@@ -1290,7 +1290,7 @@
       });
     }
 
-    async function applyDientesYGarrasOnce() {
+    function sagaRoster(roster) {
       const tag = '7. Dientes y Garras';
       const targets = new Set([
         'c_1794224403458', // Beta Ray Bill
@@ -1340,38 +1340,56 @@
         'c_1793967283439', // Spider-Man (Supreme)
         'c_1793966220102', // Thor (Jane Foster)
       ]);
-      const ref = db.collection('tierlist').doc('main');
-      const count = await db.runTransaction(async tx => {
-        const data = (await tx.get(ref)).data();
-        if (data?.saga7Batch46Done) return null;
-        const roster = data?.characters;
-        if (!Array.isArray(roster) || targets.size !== 46 ||
-            [...targets].some(id => roster.filter(c => c.id === id).length !== 1) ||
-            !roster.some(c => c.gameTags?.SAGA?.includes(tag))) {
-          throw Error('Revisa los personajes y el nombre de la saga.');
-        }
-        let added = 0;
-        const next = roster.map(c => {
-          if (!targets.has(c.id)) return c;
-          const previous = c.gameTags?.SAGA ?? [];
-          if (!Array.isArray(previous)) throw Error('SAGA no es una lista');
-          if (previous.includes(tag)) return c;
-          added++;
-          return {...c, gameTags: {...c.gameTags, SAGA: sortGameTags([...previous,tag])}};
-        });
-        tx.update(ref, {characters:next, saga7Batch46Done:true, updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
-        return added;
+
+      if (!Array.isArray(roster) || targets.size !== 46 ||
+          [...targets].some(id => roster.filter(c => c.id === id).length !== 1) ||
+          !roster.some(c => c.gameTags?.SAGA?.includes(tag))) {
+        return null;
+      }
+      let added = 0;
+      const next = roster.map(c => {
+        if (!targets.has(c.id)) return c;
+        const previous = c.gameTags?.SAGA ?? [];
+        if (!Array.isArray(previous)) throw Error('SAGA no es una lista');
+        if (previous.includes(tag)) return c;
+        added++;
+        return {...c, gameTags: {...c.gameTags, SAGA: sortGameTags([...previous,tag])}};
       });
-      if (count !== null) alert(tag + ' · 46/46 personajes con la etiqueta. Añadidos ahora: ' + count);
+
+      return {next,added};
+    }
+
+    let sagaSaving = false;
+    async function syncSagaOnce() {
+      if (!isAdmin || sagaSaving) return;
+      sagaSaving = true;
+      try {
+        const ref = db.collection('tierlist').doc('main');
+        const result = await db.runTransaction(async tx => {
+          const data = (await tx.get(ref)).data();
+          if (data?.saga7Batch46Done) return null;
+          const batch = sagaRoster(data?.characters);
+          if (!batch) throw Error('Comprueba los 46 personajes y el nombre de la saga.');
+          tx.update(ref, {characters:batch.next, saga7Batch46Done:true, updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+          return batch.added;
+        });
+        if (result !== null) alert('7. Dientes y Garras · 46/46 guardados. Añadidos ahora: ' + result);
+      } catch (error) {
+        console.error(error);
+        const retry = document.createElement('button');
+        retry.id = 'retrySaga7';
+        retry.className = 'text-xs bg-red-900 rounded p-2 text-white';
+        retry.textContent = 'Saga 7 pendiente de guardar (' + (error.code || error.message) + ') · Reintentar';
+        retry.onclick = () => { retry.remove(); syncSagaOnce(); };
+        if (isAdmin && !document.getElementById(retry.id)) document.getElementById('btnManageTags').after(retry);
+      } finally { sagaSaving = false; }
     }
 
     auth.onAuthStateChanged(user => {
       if (user && user.email && user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
+        isAdmin = true;
+        syncSagaOnce();
         setAdminMode(true, user.email);
-        applyDientesYGarrasOnce().catch(error => {
-          console.error(error);
-          alert('No se pudo completar la asignación de Dientes y Garras. Recarga para reintentar.');
-        });
       } else if (user) {
         alert(`Acceso denegado: Solo ${ADMIN_EMAIL} tiene permisos de administrador.`);
         auth.signOut();
@@ -1428,7 +1446,10 @@
 
     function setAdminMode(enabled, email = '') {
       isAdmin = enabled;
-      if (!enabled) closeAnalyticsModal();
+      if (!enabled) {
+        document.getElementById('retrySaga7')?.remove();
+        closeAnalyticsModal();
+      }
       const badge = document.getElementById('statusBadge');
       const btnAdd = document.getElementById('btnAddChar');
       const btnTags = document.getElementById('btnManageTags');
@@ -1467,7 +1488,15 @@
         tierIcons = doc.data()?.tierIcons || {};
         document.querySelectorAll('#formTierTagsContainer label').forEach((label,i) => paintTag(label.querySelector('span'), TIER_TAGS[i]));
         if (doc.exists && doc.data().characters) {
-          characters = doc.data().characters;
+          const data = doc.data();
+          characters = data.characters;
+          if (!data.saga7Batch46Done) {
+            const batch = sagaRoster(characters);
+            if (batch) characters = batch.next;
+            if (isAdmin && !doc.metadata.hasPendingWrites) syncSagaOnce();
+          } else {
+            document.getElementById('retrySaga7')?.remove();
+          }
         } else {
           characters = [];
         }
