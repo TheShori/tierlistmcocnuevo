@@ -1341,7 +1341,66 @@
         'c_1793966220102', // Thor (Jane Foster)
       ]);
 
-      if (!Array.isArray(roster) || targets.size !== 46 ||
+      return applySagaTag(roster,targets,tag,46);
+    }
+
+    function foundersRoster(roster) {
+      const targets = new Set([
+        'c_1793873360081', // Apocalypse
+        'c_1793098795161', // Capitana Britania
+        'c_1793873529797', // Cassandra Nova
+        'c_1793787068352', // Dust
+        'c_1793724616495', // Gentle
+        'c_1793098857085', // Jean Grey
+        'c_1793872797788', // Northstar
+        'c_1793875094957', // Sabretooth
+        'c_1793873685317', // Silver Samurai
+        'c_1793874363017', // Stryfe
+        'c_1793962714459', // Abomination (Immortal)
+        'c_1793908241998', // Anti-Venom
+        'c_1793908316717', // High Evolutionary
+        'c_1793962246446', // Joe Fixit
+        'c_1793908476811', // Lizard
+        'c_1793908143392', // M.O.D.O.K.
+        'c_1793907502347', // Mister Negative
+        'c_1793102678919', // Spider-Woman
+        'c_1793908048989', // The Leader
+        'c_1793907940727', // Void
+        'c_1794224770247', // Imperiosa
+        'c_1793109845681', // Ant-Man (Future)
+        'c_1793810917679', // Arnim Zola
+        'c_1793109640636', // Bastion
+        'c_1794228904124', // Howard The Duck
+        'c_1794228662448', // Iron Man
+        'c_1793792978336', // Iron Man (Infamous)
+        'c_1794229328747', // Punisher 2099
+        'c_1794228295195', // Solvarch
+        'c_1794228185397', // The Maker
+        'c_1794227628394', // Ultron
+        'c_1794228403062', // Viv Vision
+        'c_1793876919030', // Baron Zemo
+        'c_1793876271324', // Black Cat
+        'c_1793905807434', // Blade
+        'c_1793877142569', // Franken-Castle
+        'c_1793102132066', // Lumatrix
+        'c_1793876735855', // Mole Man
+        'c_1793878585931', // Mr. Knight
+        'c_1793877010212', // Night Thrasher
+        'c_1793906061441', // Patriota
+        'c_1793788075244', // Shang-Chi
+        'c_1793877285460', // Spider-Man (Stealth Suit)
+        'c_1793788633058', // Yelena Belova
+        'c_1793967370420', // Isophyne
+        'c_1793876809833', // Aegon
+        'c_1793789928413', // Rhino
+        'c_1793965752602', // Dracula
+        'c_1793104992068', // Spider-Man (Pavitr Prabhakar)
+      ]);
+      return applySagaTag(roster,targets,'6. Guerra de los Fundadores',49);
+    }
+
+    function applySagaTag(roster,targets,tag,total) {
+      if (!Array.isArray(roster) || targets.size !== total ||
           [...targets].some(id => roster.filter(c => c.id === id).length !== 1) ||
           !roster.some(c => c.gameTags?.SAGA?.includes(tag))) {
         return null;
@@ -1367,19 +1426,34 @@
         const ref = db.collection('tierlist').doc('main');
         const result = await db.runTransaction(async tx => {
           const data = (await tx.get(ref)).data();
-          if (data?.saga7Batch46Done) return null;
-          const batch = sagaRoster(data?.characters);
-          if (!batch) throw Error('Comprueba los 46 personajes y el nombre de la saga.');
-          tx.update(ref, {characters:batch.next, saga7Batch46Done:true, updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
-          return batch.added;
+          const updates = {};
+          const messages = [];
+          let roster = data.characters;
+          for (const [flag,apply,label] of [
+            ['saga6Batch49Done', foundersRoster, '6. Guerra de los Fundadores · 49/49'],
+            ['saga7Batch46Done', sagaRoster, '7. Dientes y Garras · 46/46']
+          ]) {
+            if (data[flag]) continue;
+            const batch = apply(roster);
+            if (!batch) {
+              if (apply === foundersRoster) throw Error('Revisa la etiqueta de la saga 6 y los 49 personajes.');
+              continue;
+            }
+            roster = batch.next;
+            updates[flag] = true;
+            messages.push(label + ' guardados. Añadidos ahora: ' + batch.added);
+          }
+          if (!messages.length) return null;
+          tx.update(ref, {...updates, characters:roster, updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+          return messages.join('\n');
         });
-        if (result !== null) alert('7. Dientes y Garras · 46/46 guardados. Añadidos ahora: ' + result);
+        if (result !== null) alert(result);
       } catch (error) {
         console.error(error);
         const retry = document.createElement('button');
-        retry.id = 'retrySaga7';
+        retry.id = 'retrySagaBatch';
         retry.className = 'text-xs bg-red-900 rounded p-2 text-white';
-        retry.textContent = 'Saga 7 pendiente de guardar (' + (error.code || error.message) + ') · Reintentar';
+        retry.textContent = 'Saga pendiente de guardar (' + (error.code || error.message) + ') · Reintentar';
         retry.onclick = () => { retry.remove(); syncSagaOnce(); };
         if (isAdmin && !document.getElementById(retry.id)) document.getElementById('btnManageTags').after(retry);
       } finally { sagaSaving = false; }
@@ -1447,7 +1521,7 @@
     function setAdminMode(enabled, email = '') {
       isAdmin = enabled;
       if (!enabled) {
-        document.getElementById('retrySaga7')?.remove();
+        document.getElementById('retrySagaBatch')?.remove();
         closeAnalyticsModal();
       }
       const badge = document.getElementById('statusBadge');
@@ -1490,12 +1564,12 @@
         if (doc.exists && doc.data().characters) {
           const data = doc.data();
           characters = data.characters;
-          if (!data.saga7Batch46Done) {
-            const batch = sagaRoster(characters);
-            if (batch) characters = batch.next;
+          if (!data.saga6Batch49Done || !data.saga7Batch46Done) {
+            if (!data.saga6Batch49Done) characters = foundersRoster(characters)?.next ?? characters;
+            if (!data.saga7Batch46Done) characters = sagaRoster(characters)?.next ?? characters;
             if (isAdmin && !doc.metadata.hasPendingWrites) syncSagaOnce();
           } else {
-            document.getElementById('retrySaga7')?.remove();
+            document.getElementById('retrySagaBatch')?.remove();
           }
         } else {
           characters = [];
