@@ -1344,6 +1344,96 @@
       return applySagaTag(roster,targets,tag,46);
     }
 
+    function darkPhoenixRoster(roster) {
+      const targets = new Set([
+        'c_1793791905392', // Adam Warlock
+        'c_1794226370488', // Annihilus
+        'c_1793791425447', // Dark Phoenix
+        'c_1794224233325', // Gladiator
+        'c_1794225150795', // Gorr
+        'c_1793108830861', // Hulkling
+        'c_1793792510914', // Hyperion
+        'c_1794226509009', // Ikaris
+        'c_1793792415186', // Knull
+        'c_1793792136036', // Maestro
+        'c_1793791739308', // Medusa
+        'c_1794224132199', // Nova
+        'c_1794226282442', // Phoenix
+        'c_1794225234832', // Sersi
+        'c_1794224055331', // Silver Surfer
+        'c_1794224599159', // Super Skrull
+        'c_1794224927465', // Terrax
+        'c_1794223975130', // Venom
+        'c_1794225450549', // Vision (Aarkus)
+        'c_1793108671234', // Vox
+        'c_1793789090815', // Attuma
+        'c_1793876919030', // Baron Zemo
+        'c_1793876271324', // Black Cat
+        'c_1793788455820', // Black Panther (Civil War)
+        'c_1793906353467', // Black Widow (Deadly Origin)
+        'c_1793905807434', // Blade
+        'c_1793876348953', // Chee'ilth
+        'c_1793905453608', // Elsa Bloodstone
+        'c_1793788541790', // Hit-Monkey
+        'c_1793876641761', // Jabari Panther
+        'c_1793788743690', // Korg
+        'c_1793906994789', // Kraven
+        'c_1793102132066', // Lumatrix
+        'c_1793876531070', // Mantis
+        'c_1793905912038', // Misty Knight
+        'c_1793906505415', // Moondragon
+        'c_1793102288488', // Nick Fury
+        'c_1793099776680', // Okoye
+        'c_1793906061441', // Patriota
+        'c_1793877829583', // Thor (Ragnarok)
+        'c_1793788633058', // Yelena Belova
+        'c_1793873360081', // Apocalypse
+        'c_1793787681688', // Coloso
+        'c_1793873784525', // Cyclops (Blue Team)
+        'c_1793876034411', // Cyclops (New Xavier School)
+        'c_1793110973806', // Dazzler
+        'c_1793787068352', // Dust
+        'c_1793874603515', // Emma Frost
+        'c_1793724616495', // Gentle
+        'c_1793873301118', // Iceman
+        'c_1793109975297', // Magneto
+        'c_1793874821940', // Magneto (House of X)
+        'c_1793814959973', // Namor
+        'c_1793872998397', // Negasonic
+        'c_1793872797788', // Northstar
+        'c_1793874955722', // Omega Red
+        'c_1793814563898', // Professor X
+        'c_1793875542300', // Psylocke
+        'c_1793874740141', // Sauron
+        'c_1793814855493', // Tormenta
+        'c_1793874363017', // Stryfe
+        'c_1793874520565', // Toad
+        'c_1793110818339', // Wolverine Arma X
+        'c_1793964458852', // Diablo
+        'c_1793967370420', // Isophyne
+        'c_1793964859650', // Kindred
+        'c_1793103945863', // Kushala
+        'c_1793966513823', // Magik
+        'c_1793965438297', // Man-Thing
+        'c_1793966918859', // Mangog
+        'c_1793966833990', // Mojo
+        'c_1793966984131', // Mordo
+        'c_1793967842783', // Morningstar
+        'c_1793966592693', // Purgatory
+        'c_1793965526155', // Rintrah
+        'c_1793967187949', // Scarlet Witch (Classic)
+        'c_1793790573408', // Shathra
+        'c_1793966746594', // Sorcerer Supreme
+        'c_1793967283439', // Spider-Man (Supreme)
+        'c_1793965830758', // Spiral
+        'c_1793965244850', // Destructor
+        'c_1793965603424', // Hood
+        'c_1793790644473', // Tigra
+        'c_1793966107857', // White Tiger
+      ]);
+      return applySagaTag(roster,targets,'4. Dark Phoenix',84);
+    }
+
     function fantasticForceRoster(roster) {
       const targets = new Set([
         'c_1793109845681', // Ant-Man (Future)
@@ -1483,6 +1573,7 @@
           const messages = [];
           let roster = data.characters;
           for (const [flag,apply,label] of [
+            ['saga4Batch84Done', darkPhoenixRoster, '4. Dark Phoenix · 84/84'],
             ['saga5Batch47Done', fantasticForceRoster, '5. Fantastic Force · 47/47'],
             ['saga6Batch49Done', foundersRoster, '6. Guerra de los Fundadores · 49/49'],
             ['saga7Batch46Done', sagaRoster, '7. Dientes y Garras · 46/46']
@@ -1490,6 +1581,7 @@
             if (data[flag]) continue;
             const batch = apply(roster);
             if (!batch) {
+              if (apply === darkPhoenixRoster) throw Error('Revisa la etiqueta de la saga 4 y los 84 personajes.');
               if (apply === fantasticForceRoster) throw Error('Revisa la etiqueta de la saga 5 y los 47 personajes.');
               if (apply === foundersRoster) throw Error('Revisa la etiqueta de la saga 6 y los 49 personajes.');
               continue;
@@ -1619,7 +1711,8 @@
         if (doc.exists && doc.data().characters) {
           const data = doc.data();
           characters = data.characters;
-          if (!data.saga5Batch47Done || !data.saga6Batch49Done || !data.saga7Batch46Done) {
+          if (!data.saga4Batch84Done || !data.saga5Batch47Done || !data.saga6Batch49Done || !data.saga7Batch46Done) {
+            if (!data.saga4Batch84Done) characters = darkPhoenixRoster(characters)?.next ?? characters;
             if (!data.saga5Batch47Done) characters = fantasticForceRoster(characters)?.next ?? characters;
             if (!data.saga6Batch49Done) characters = foundersRoster(characters)?.next ?? characters;
             if (!data.saga7Batch46Done) characters = sagaRoster(characters)?.next ?? characters;
