@@ -1381,6 +1381,10 @@
       renderFormTagInputs();
 
       db.collection('tierlist').doc('main').onSnapshot(doc => {
+        gameIcons = doc.data()?.gameIcons || {};
+        document.querySelectorAll('.game-group-checkboxes .game-tag-cb').forEach(cb => {
+          paintGame(cb.nextElementSibling,cb.closest('.game-group-checkboxes').dataset.group,cb.value);
+        });
         tierIcons = doc.data()?.tierIcons || {};
         document.querySelectorAll('#formTierTagsContainer label').forEach((label,i) => paintTag(label.querySelector('span'), TIER_TAGS[i]));
         if (doc.exists && doc.data().characters) {
@@ -1560,7 +1564,7 @@
             const isSelected = activeGameFilters.includes(tagName);
             const btn = document.createElement('button');
             btn.className = `px-2 py-0.5 rounded border font-medium bg-sky-950/80 text-sky-300 border-sky-700/80 transition ${isSelected ? 'ring-2 ring-white opacity-100' : 'opacity-60 hover:opacity-90'}`;
-            btn.innerText = tagName;
+            paintGame(btn,groupName,tagName);
             btn.onclick = () => {
               if (activeGameFilters.includes(tagName)) {
                 activeGameFilters = activeGameFilters.filter(t => t !== tagName);
@@ -1654,6 +1658,101 @@
         });
         sortableInstances.push(sortable);
       });
+    }
+
+    let gameIcons = {};
+    function gameKey(group, name) {
+      return encodeURIComponent(JSON.stringify([group,name])).replaceAll('.', '%2E');
+    }
+    function paintGame(el, group, name, value = gameIcons[gameKey(group,name)]) {
+      if (typeof value === 'string' && value.startsWith('data:image/png;base64,')) {
+        paintTag(el, {label:name, emoji:''}, value);
+      } else {
+        el.textContent = value ? value + ' ' + name : name;
+      }
+    }
+
+    function editGameIcon(group, name, target) {
+      if (!isAdmin) return;
+      const key = gameKey(group,name);
+      const dialog = document.createElement('dialog');
+      dialog.style.cssText = 'margin:auto;width:min(92vw,400px);background:#111827;color:white;border:1px solid #475569;border-radius:16px;padding:20px;box-shadow:0 0 0 100vmax #0009';
+      dialog.setAttribute('aria-label','Icono de la etiqueta');
+      dialog.innerHTML = `
+        <h4 class="text-purple-300 font-bold">Icono de la etiqueta</h4>
+        <div class="my-4 p-3 rounded-lg bg-gray-800 break-words"></div>
+        <label class="block text-sm">Emoji
+          <input type="text" maxlength="32" placeholder="Escribe o pega un emoji" class="block w-full bg-gray-950 rounded-lg p-2 mt-1">
+        </label>
+        <div class="flex flex-wrap gap-2 my-3 text-sm">
+          <button class="bg-sky-700 rounded-lg px-3 py-2">Subir PNG</button>
+          <button class="bg-gray-700 rounded-lg px-3 py-2">Sin icono</button>
+          <input type="file" accept=".png,image/png" hidden>
+        </div>
+        <small role="status" class="text-gray-300 block mb-4"></small>
+        <footer class="flex justify-end gap-2">
+          <button class="px-3 py-2">Cancelar</button>
+          <button class="bg-purple-600 rounded-lg px-3 py-2 disabled:opacity-50">Guardar</button>
+        </footer>`;
+      const [upload, clear, cancel, save] = dialog.querySelectorAll('button');
+      const [input, file] = dialog.querySelectorAll('input');
+      const preview = dialog.querySelector('div'), status = dialog.querySelector('small');
+      let draft = gameIcons[key] || null;
+      if (draft && !draft.startsWith('data:')) input.value = draft;
+      function show(value, error = '') {
+        draft = value;
+        paintGame(preview,group,name,draft);
+        status.textContent = error || 'PNG de hasta 5 MB · Vista previa arriba';
+        save.disabled = !!error || draft === (gameIcons[key] || null);
+      }
+      function busy(state) {
+        for (const control of [upload,clear,input,save,cancel]) control.disabled = state;
+      }
+      show(draft);
+      input.oninput = () => {
+        const value = input.value.trim();
+        const valid = !value || (/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(value)
+          && (!Intl.Segmenter || Array.from(new Intl.Segmenter().segment(value)).length === 1));
+        show(valid ? value || null : null, valid ? '' : 'Introduce un solo emoji.');
+      };
+      clear.onclick = () => { input.value = ''; show(null); };
+      upload.onclick = () => file.click();
+      file.onchange = async () => {
+        const chosen = file.files[0];
+        if (!chosen) return;
+        file.value = '';
+        busy(true);
+        try {
+          const image = await readTagPNG(chosen);
+          input.value = '';
+          busy(false);
+          show(image);
+        } catch {
+          busy(false);
+          show(draft,'Elige un PNG válido de hasta 5 MB y 16 megapíxeles.');
+        }
+      };
+      cancel.onclick = () => dialog.close();
+      dialog.onclose = () => dialog.remove();
+      dialog.oncancel = e => { if (cancel.disabled) e.preventDefault(); };
+      save.onclick = async () => {
+        if (!isAdmin || save.disabled) return;
+        busy(true);
+        status.textContent = 'Guardando…';
+        try {
+          await db.collection('tierlist').doc('main').update({
+            ['gameIcons.' + key]: draft || firebase.firestore.FieldValue.delete()
+          });
+          paintGame(target,group,name,draft);
+          dialog.close();
+        } catch {
+          busy(false);
+          status.textContent = 'No se pudo guardar el icono. Vuelve a intentarlo.';
+        }
+      };
+      document.body.appendChild(dialog);
+      dialog.showModal();
+      cancel.focus();
     }
 
     let tierIcons = {};
@@ -1796,8 +1895,14 @@
             
             const span = document.createElement('span');
             span.className = 'font-medium text-gray-200';
-            span.innerText = oldTagName;
+            span.style.cssText = 'flex:1;min-width:0;overflow-wrap:anywhere';
+            paintGame(span,groupName,oldTagName);
             row.appendChild(span);
+            const iconButton = document.createElement('button');
+            iconButton.className = 'bg-purple-700 hover:bg-purple-600 text-white px-2 py-1 rounded';
+            iconButton.textContent = 'Icono';
+            iconButton.onclick = () => editGameIcon(groupName,oldTagName,span);
+            row.appendChild(iconButton);
 
             const btnEdit = document.createElement('button');
             btnEdit.className = 'bg-blue-600 hover:bg-blue-500 text-white text-[11px] px-2.5 py-1 rounded font-medium transition';
@@ -1827,13 +1932,16 @@
       document.getElementById('tagsManagerModal').classList.remove('flex');
     }
 
-    function promptRenameTag(groupName, oldTagName) {
+    async function promptRenameTag(groupName, oldTagName) {
+      if (!isAdmin) return;
       const newTagName = prompt(`Renombrar etiqueta en [${groupName}]:`, oldTagName);
       if (!newTagName || newTagName.trim() === "" || newTagName === oldTagName) return;
 
       const trimmedNew = newTagName.trim();
 
-      characters.forEach(c => {
+      if (trimmedNew === oldTagName) return;
+      const updated = JSON.parse(JSON.stringify(characters));
+      updated.forEach(c => {
         if (c.gameTags && c.gameTags[groupName]) {
           const idx = c.gameTags[groupName].indexOf(oldTagName);
           if (idx > -1) {
@@ -1843,7 +1951,20 @@
         }
       });
 
-      persistChanges();
+      const from = gameKey(groupName,oldTagName), to = gameKey(groupName,trimmedNew);
+      const changes = {characters:updated, updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
+      if (gameIcons[from]) {
+        if (!gameIcons[to]) changes['gameIcons.' + to] = gameIcons[from];
+        changes['gameIcons.' + from] = firebase.firestore.FieldValue.delete();
+      }
+      try {
+        await db.collection('tierlist').doc('main').update(changes);
+      } catch {
+        alert('No se pudo renombrar la etiqueta.');
+        return;
+      }
+      if (!isAdmin) return;
+      activeGameFilters = [...new Set(activeGameFilters.map(t => t === oldTagName ? trimmedNew : t))];
       renderFilterBars();
       renderBoard();
       openTagsManagerModal();
@@ -1894,7 +2015,9 @@
           sortedGroupTags.forEach(tagName => {
             const lbl = document.createElement('label');
             lbl.className = 'flex items-center gap-1.5 cursor-pointer text-xs text-gray-300 bg-gray-800 px-2 py-1 rounded border border-gray-700';
-            lbl.innerHTML = `<input type="checkbox" value="${tagName}" class="game-tag-cb rounded bg-gray-900 border-gray-700"> <span>${tagName}</span>`;
+            lbl.innerHTML = '<input type="checkbox" class="game-tag-cb rounded bg-gray-900 border-gray-700"> <span></span>';
+            lbl.firstElementChild.value = tagName;
+            paintGame(lbl.lastElementChild,groupName,tagName);
             listDiv.appendChild(lbl);
           });
         } else {
@@ -1926,7 +2049,9 @@
       if (!existing.includes(tagName)) {
         const lbl = document.createElement('label');
         lbl.className = 'flex items-center gap-1.5 cursor-pointer text-xs text-gray-300 bg-gray-800 px-2 py-1 rounded border border-gray-700';
-        lbl.innerHTML = `<input type="checkbox" value="${tagName}" checked class="game-tag-cb rounded bg-gray-900 border-gray-700"> <span>${tagName}</span>`;
+        lbl.innerHTML = '<input type="checkbox" checked class="game-tag-cb rounded bg-gray-900 border-gray-700"> <span></span>';
+            lbl.firstElementChild.value = tagName;
+            paintGame(lbl.lastElementChild,groupName,tagName);
         listDiv.appendChild(lbl);
       }
       input.value = '';
@@ -2142,7 +2267,7 @@
             sortGameTags(tagList).forEach(tagName => {
               const pill = document.createElement('span');
               pill.className = 'text-xs px-2 py-0.5 rounded bg-sky-950/80 text-sky-300 border border-sky-800/60 font-medium';
-              pill.innerText = tagName;
+              paintGame(pill,groupName,tagName);
               pillsWrap.appendChild(pill);
             });
             groupBlock.appendChild(pillsWrap);
