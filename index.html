@@ -293,10 +293,10 @@
   <div id="tagsManagerModal" class="fixed inset-0 bg-black/80 hidden items-center justify-center z-50 p-4">
     <div class="bg-gray-900 border border-gray-700 rounded-2xl max-w-xl w-full p-6 shadow-2xl max-h-[85vh] flex flex-col">
       <div class="flex justify-between items-center mb-4 flex-shrink-0">
-        <h3 class="text-lg font-bold text-white">⚙️ Gestor de Etiquetas del Juego</h3>
+        <h3 class="text-lg font-bold text-white">⚙️ Gestionar etiquetas</h3>
         <button onclick="closeTagsManagerModal()" class="text-gray-400 hover:text-white text-xl">&times;</button>
       </div>
-      <p class="text-xs text-gray-400 mb-4 flex-shrink-0">Aquí puedes corregir erratas o renombrar cualquier etiqueta existente. Los cambios se aplicarán automáticamente a todos los personajes.</p>
+      <p class="text-xs text-gray-400 mb-4 flex-shrink-0">Elige el icono de cada filtro o renombra las etiquetas del juego más abajo.</p>
       
       <div id="tagsManagerContent" class="space-y-4 overflow-y-auto flex-1 pr-1"></div>
 
@@ -1381,6 +1381,8 @@
       renderFormTagInputs();
 
       db.collection('tierlist').doc('main').onSnapshot(doc => {
+        tierIcons = doc.data()?.tierIcons || {};
+        document.querySelectorAll('#formTierTagsContainer label').forEach((label,i) => paintTag(label.querySelector('span'), TIER_TAGS[i]));
         if (doc.exists && doc.data().characters) {
           characters = doc.data().characters;
         } else {
@@ -1399,7 +1401,7 @@
         db.collection('tierlist').doc('main').set({
           characters: characters,
           updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        }).catch(err => console.error("Error guardando en Firestore:", err));
+        }, {merge: true}).catch(err => console.error("Error guardando en Firestore:", err));
       }
     }
 
@@ -1509,7 +1511,7 @@
         const isSelected = activeTierFilters.includes(tag.id);
         const btn = document.createElement('button');
         btn.className = `text-xs px-2 py-0.5 rounded-md border font-medium transition ${tag.color} ${isSelected ? 'ring-2 ring-white opacity-100' : 'opacity-60 hover:opacity-90'}`;
-        btn.innerText = tag.label;
+        paintTag(btn, tag);
         btn.onclick = () => {
           if (activeTierFilters.includes(tag.id)) {
             activeTierFilters = activeTierFilters.filter(id => id !== tag.id);
@@ -1654,7 +1656,107 @@
       });
     }
 
+    let tierIcons = {};
+    function paintTag(el, tag, image = tierIcons[tag.id]) {
+      el.textContent = tag.label;
+      if (typeof image !== 'string' || image.length > 15000 || !/^data:image\/png;base64,iVBORw0KGgo/.test(image)) return;
+      const icon = new Image();
+      icon.alt = '';
+      icon.style.cssText = 'display:inline-block;width:1.45em;height:1.45em;object-fit:contain;vertical-align:middle;margin-right:.35em';
+      icon.onerror = () => { if (icon.parentNode === el) el.textContent = tag.label; };
+      icon.src = image;
+      el.replaceChildren(icon, tag.label.slice(tag.emoji.length).trim());
+    }
+
+    async function readTagPNG(file) {
+      if (file.size > 5242880) throw Error('Elige un PNG de hasta 5 MB.');
+      const header = new DataView(await file.slice(0,24).arrayBuffer());
+      if (header.byteLength < 24 || header.getUint32(0) !== 0x89504e47 || header.getUint32(4) !== 0x0d0a1a0a)
+        throw Error('El archivo debe ser un PNG válido.');
+      if (header.getUint32(16) * header.getUint32(20) > 16000000)
+        throw Error('Reduce la imagen a menos de 16 megapíxeles.');
+      const bitmap = await createImageBitmap(file);
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 48;
+        const scale = 48 / Math.max(bitmap.width, bitmap.height);
+        const w = bitmap.width * scale, h = bitmap.height * scale;
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(bitmap,(48-w)/2,(48-h)/2,w,h);
+        return canvas.toDataURL('image/png');
+      } finally { bitmap.close(); }
+    }
+
+    function mountIconEditor(container) {
+      const box = document.createElement('section');
+      box.className = 'rounded-xl border border-purple-800 bg-gray-950 p-3 space-y-3 text-sm text-gray-200';
+      box.innerHTML = `
+        <h4 class="text-purple-300 font-bold">Iconos de la Tier List</h4>
+        <select aria-label="Etiqueta de Tier List" class="w-full bg-gray-800 p-2 rounded"></select>
+        <div class="flex flex-wrap gap-2">
+          <button class="rounded bg-gray-700 px-3 py-2">Usar emoji</button>
+          <button class="rounded bg-sky-700 px-3 py-2">Subir PNG</button>
+          <input hidden type="file" accept="image/png,.png">
+        </div>
+        <div><span></span></div>
+        <div class="flex gap-2 items-center flex-wrap">
+          <button class="rounded bg-purple-600 px-3 py-2 font-semibold disabled:opacity-50">Guardar icono</button>
+          <small role="status" class="text-gray-300"></small>
+        </div>`;
+      container.prepend(box);
+      const select = box.querySelector('select'), file = box.querySelector('input');
+      const [emoji, upload, save] = box.querySelectorAll('button');
+      const preview = box.querySelector('span'), status = box.querySelector('small');
+      TIER_TAGS.forEach(t => select.add(new Option(t.label,t.id)));
+      const current = () => TIER_TAGS[select.selectedIndex];
+      let draft;
+      function show(value, message) {
+        draft = value;
+        preview.className = 'inline-block rounded border px-2 py-1 text-xs ' + current().color;
+        paintTag(preview,current(),draft);
+        status.textContent = message;
+        save.disabled = draft === (tierIcons[select.value] || null);
+      }
+      select.onchange = () => show(tierIcons[select.value] || null,'PNG de hasta 5 MB');
+      select.onchange();
+      emoji.onclick = () => show(null,'Emoji original');
+      upload.onclick = () => file.click();
+      function lock(busy) { select.disabled = emoji.disabled = upload.disabled = save.disabled = busy; }
+      file.onchange = async () => {
+        const chosen = file.files[0];
+        if (!chosen) return;
+        file.value = '';
+        lock(true);
+        try {
+          const image = await readTagPNG(chosen);
+          lock(false);
+          show(image,'Vista previa');
+        } catch (e) {
+          lock(false);
+          show(tierIcons[select.value] || null, e.name === 'Error' ? e.message : 'No se pudo leer el PNG.');
+        }
+      };
+      save.onclick = async () => {
+        if (!isAdmin) return;
+        lock(true);
+        status.textContent = 'Guardando…';
+        try {
+          await db.collection('tierlist').doc('main').update({
+            ['tierIcons.' + select.value]: draft || firebase.firestore.FieldValue.delete()
+          });
+          lock(false);
+          save.disabled = true;
+          status.textContent = 'Icono guardado';
+        } catch {
+          lock(false);
+          status.textContent = 'No se pudo guardar. Vuelve a intentarlo.';
+        }
+      };
+    }
+
     function openTagsManagerModal() {
+      if (!isAdmin) return;
       const container = document.getElementById('tagsManagerContent');
       container.innerHTML = '';
 
@@ -1715,6 +1817,7 @@
         container.innerHTML = '<p class="text-xs text-gray-400 text-center py-6 italic">No hay etiquetas del juego creadas todavía.</p>';
       }
 
+      mountIconEditor(container);
       document.getElementById('tagsManagerModal').classList.remove('hidden');
       document.getElementById('tagsManagerModal').classList.add('flex');
     }
@@ -1753,6 +1856,7 @@
         const label = document.createElement('label');
         label.className = 'flex items-center gap-2 cursor-pointer text-xs text-gray-300';
         label.innerHTML = `<input type="checkbox" value="${tag.id}" class="tier-tag-cb rounded bg-gray-800 border-gray-700"> <span class="px-1.5 py-0.5 rounded border text-[11px] ${tag.color}">${tag.label}</span>`;
+        paintTag(label.querySelector('span'), tag);
         tierContainer.appendChild(label);
       });
 
@@ -1995,7 +2099,7 @@
           if (tagObj) {
             const span = document.createElement('span');
             span.className = `text-xs px-2.5 py-1 rounded-md border font-medium ${tagObj.color}`;
-            span.innerText = tagObj.label;
+            paintTag(span, tagObj);
             tierTagsContainer.appendChild(span);
           }
         });
