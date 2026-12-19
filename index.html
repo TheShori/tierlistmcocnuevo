@@ -88,6 +88,78 @@
       #tiersContainer .tier-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
   </style>
+  <style id="shori-tier-theme">
+    @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap');
+    :root{--tl-lime:var(--house-accent,#b5f348);--tl-edge:#374534;--tl-fog:#b1bfad;--tl-display:"Barlow Condensed",Impact,"Arial Narrow",sans-serif}
+    body[data-mobile-view]{background:#101510;color:#f4f6ed;font-family:Manrope,Arial,sans-serif}
+    body[data-mobile-view]>header{background:radial-gradient(ellipse at 30% 0,#29401766,transparent 70%),#101510;border-color:var(--tl-edge);padding-block:18px}
+    body[data-mobile-view]>header>div:first-child>span:first-child{background:none;color:#f4f6ed;font:800 clamp(28px,3vw,48px)/1.07 var(--tl-display);letter-spacing:0}
+    body>header>div{flex-wrap:wrap;min-width:0}
+    body>header button,.mobile-view-switch button{background:#192217;border:1px solid var(--tl-edge);border-radius:10px;color:#edf4e8;font-weight:700;font-size:13px;padding:10px 13px}
+    body>header button:hover,#btnToggleFilters{color:var(--tl-lime);border-color:#65853b;background:#1a2616}
+    #btnAddChar,.mobile-view-switch button[aria-pressed=true],#btnToggleFilters:hover{color:#10200c;background:var(--tl-lime);border-color:var(--tl-lime)}
+    #statusBadge.bg-gray-800{color:var(--tl-fog);background:#192217;border-color:var(--tl-edge)}
+    #filtersSection,body .mobile-view-switch{background:#141b13;border-color:var(--tl-edge)}
+    #filtersSection>div>span:first-child,#filterBarGameGroups>div>span:first-child{color:var(--tl-lime);letter-spacing:.04em}
+    #filterBarGameGroups>div{background:#101610;border-color:#303c2c;border-radius:10px}
+    #filtersSection :is(#filterBarGameGroups,#filterBarTier) button{font-weight:700;border-radius:8px;opacity:1;padding:5px 9px;line-height:1.35}
+    #filterBarGameGroups button{color:#d2dfcc;background:#1c261b;border-color:#394934}
+    #filtersSection button:is(.ring-2,:hover){box-shadow:0 0 0 1px var(--tl-lime);border-color:var(--tl-lime)}
+    #filtersSection :is(#filterBarGameGroups,#filterBarTier) button.ring-2{background:var(--tl-lime);color:#11200d}
+    #btnClearFilters{color:#ff9890;font-weight:700}
+    #sidebarBench{background:#141b13;border-color:var(--tl-edge)}
+    #sidebarBench>div>div:first-child>span:first-child{font:700 19px/1.2 var(--tl-display)}
+    #sidebarBench [id^="benchCount"]{background:#314825;color:var(--tl-lime);font-size:12px}
+    #tiersContainer>section{background:#171e16;border-color:var(--tl-edge);box-shadow:0 5px 20px #0002}
+    #tiersContainer>section:nth-child(1){--tier-tone:#ffcf59}
+    #tiersContainer>section:nth-child(2){--tier-tone:#c398ff}
+    #tiersContainer>section:nth-child(3){--tier-tone:#71d4ff}
+    #tiersContainer>section:nth-child(4){--tier-tone:#66d88c}
+    #tiersContainer>section:nth-child(5){--tier-tone:#ffb36b}
+    #tiersContainer>section:nth-child(6){--tier-tone:#ff8481}
+    #tiersContainer>section>div:first-child{font:800 26px/1.1 var(--tl-display);letter-spacing:.035em;color:var(--tier-tone);background:linear-gradient(100deg,color-mix(in srgb,var(--tier-tone) 13%,#192018),#151c14);border:1px solid var(--tl-edge);border-left:4px solid var(--tier-tone);border-radius:10px;text-shadow:none}
+    .clase-Mutante,.tier-class-headers>div:nth-child(1){--tone:#ffcf59}
+    .clase-Habil,.tier-class-headers>div:nth-child(2){--tone:#ff8481}
+    .clase-Cientifico,.tier-class-headers>div:nth-child(3){--tone:#66d88c}
+    .clase-Mistico,.tier-class-headers>div:nth-child(4){--tone:#c398ff}
+    .clase-Cosmico,.tier-class-headers>div:nth-child(5){--tone:#71d4ff}
+    .clase-Tecnologico,.tier-class-headers>div:nth-child(6){--tone:#829dff}
+    #tiersContainer .tier-class-headers>div{color:var(--tone);background:color-mix(in srgb,var(--tone) 8%,#11170f);border-color:color-mix(in srgb,var(--tone) 38%,#11170f);font-size:clamp(10px,.8vw,13px);padding:8px 1px;letter-spacing:0}
+    #appLayout .drop-zone{background:#101610;border-color:#303c2c}
+    body .char-card{background:linear-gradient(120deg,color-mix(in srgb,var(--tone) 10%,#192018),#171e16 80%);border:1px solid #394535;border-top:2px solid var(--tone);border-radius:11px;gap:8px;padding:8px;min-width:0;box-shadow:none}
+    body .char-card:hover{border-color:var(--tone);box-shadow:0 3px 12px #0004}
+    body .char-card.sortable-ghost{border:2px dashed var(--tl-lime)}
+    body .char-card>:first-child{border-radius:10px;border:2px solid var(--tone);box-shadow:none;background:#101510}
+    body .char-card>span,#appLayout .char-card>span{font:700 16px/1.12 var(--tl-display);white-space:normal;overflow-wrap:anywhere;min-width:0}
+    body .char-card>span.text-red-400{color:#ff908a}
+    #sidebarBench .char-card>span{font-size:18px}
+    body .fixed[id$="Modal"]>div{background:#192019;border-color:var(--tl-edge)}
+    body .fixed[id$="Modal"] :is(.bg-gray-950,.bg-gray-900,input:not([type=checkbox],[type=radio],[type=color]),select,textarea),#detailNotes,#detailPrestigeBox{background:#11180f;border-color:var(--tl-edge);color:#f4f6ed}
+    body .fixed[id$="Modal"] :is(h2,h3){font-family:var(--tl-display);font-size:25px;line-height:1.12}
+    #detailPrestigeBox :is(h4,h5,strong),#detailModal h3,#formModal h2,#tagsManagerModal h2{color:var(--tl-lime)}
+    #detailImg{border-radius:12px}
+    body :is(button,input,select,textarea):focus-visible{outline:2px solid var(--tl-lime);outline-offset:1px}
+    body ::-webkit-scrollbar-track{background:#101510}
+    body ::-webkit-scrollbar-thumb{background:#485940;border-radius:6px}
+    @media(min-width:1024px) and (max-width:1320px){
+      html[data-house-tool=tiers] #tiersContainer .char-card{flex-direction:column;text-align:center;padding:6px 3px;gap:5px}
+      html[data-house-tool=tiers] #tiersContainer .char-card>span{font-size:15px}
+      html[data-house-tool=tiers] #tiersContainer>section{padding:9px}
+      html[data-house-tool=tiers] #tiersContainer :is(.tier-columns,.tier-class-headers){gap:5px}
+    }
+    @media(max-width:1023px){
+      body[data-mobile-view]>header{padding-block:13px}
+      body>header button{font-size:12px;padding:8px 10px}
+      #tiersContainer .tier-columns>.drop-zone::before{font:700 16px/1.1 var(--tl-display);letter-spacing:.015em}
+      #tiersContainer>section>div:first-child{font-size:23px}
+      #appLayout #tiersContainer .char-card{padding:7px 5px;gap:6px}
+      #tiersContainer .tier-columns .char-card>span{font-size:15px}
+    }
+    @media(max-width:370px){
+      #appLayout #tiersContainer .char-card{flex-direction:column;text-align:center}
+      body[data-mobile-view]>header>div:first-child>span:first-child{font-size:24px}
+    }
+  </style>
 </head>
 <body class="h-screen overflow-hidden flex flex-col" data-mobile-view="tiers">
 
