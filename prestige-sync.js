@@ -1,5 +1,4 @@
-/* Public prestige data from https://mcoc.gg/json/champions.json.
- * Ascension rounding matches mcoc.gg/js/_init.js (verified 2026-12-09).
+/* Prestige data synchronization.
  * Reads only: this module never writes to Firebase or changes champion placement.
  */
 (function (root) {
@@ -18,7 +17,7 @@
 
   function validate(payload) {
     if (!payload || !Array.isArray(payload.data) || payload.data.length < 200) {
-      throw new Error('Incomplete mcoc.gg champion data');
+      throw new Error('Incomplete champion data');
     }
     // pi now means rank 6; pi_75 explicitly identifies the new format.
     const modern = payload.data.some(c => c && Object.hasOwn(c, 'pi_75'));
@@ -29,7 +28,7 @@
           || !Array.isArray(c.rarity) || !c.rarity.length
           || c.rarity.some(r => !Number.isInteger(r) || r < 1 || r > 7)
           || (c.ascend !== undefined && typeof c.ascend !== 'boolean')) {
-        throw new Error('Invalid mcoc.gg champion record');
+        throw new Error('Invalid champion record');
       }
       ids.add(c.id);
       const isSeven = c.rarity.includes(7);
@@ -107,7 +106,7 @@
           const bucket = Math.floor(Date.now() / INTERVAL);
           const response = await fetcher('https://mcoc.gg/json/champions.json?theshori=' + bucket,
             {cache: 'no-store', credentials: 'omit', signal: controller.signal});
-          if (!response.ok) throw new Error('mcoc.gg HTTP ' + response.status);
+          if (!response.ok) throw new Error('Prestige HTTP ' + response.status);
           const data = validate(await response.json());
           if (records.length && data.length < records.length * 0.9) throw new Error('Unexpected loss of champions');
           const updatedAt = new Date().toISOString();
@@ -116,7 +115,7 @@
         } catch (error) {
           state.fresh = false;
           state.error = error.message;
-          if (root.console?.warn) root.console.warn('mcoc.gg prestige update failed:', error.message);
+          if (root.console?.warn) root.console.warn('Prestige update failed:', error.message);
         } finally {
           clearTimeout(timeout);
         }

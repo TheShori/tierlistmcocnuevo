@@ -444,7 +444,7 @@
               </div>
             </fieldset>
           </div>
-          <p class="text-[10px] text-gray-400">Se autocompleta al escribir el nombre si está en mcoc.gg. Los valores no disponibles quedan vacíos; puedes introducirlos manualmente.</p>
+          <p class="text-[10px] text-gray-400">Se autocompleta al escribir el nombre si hay datos disponibles. Los valores no disponibles quedan vacíos; puedes introducirlos manualmente.</p>
         </div>
 
         <div>
@@ -538,7 +538,7 @@
     </div>
   </div>
 
-  <script src="./prestige-sync.js?v=20261209-2"></script>
+  <script src="./prestige-sync.js?v=20261224-1"></script>
   <script>
     const ADMIN_EMAIL = "thesoriplayer@gmail.com";
 
@@ -770,7 +770,7 @@
       }).catch(error => setAnalyticsStatus('No se han reiniciado los contadores. ' + analyticsErrorMessage(error), true));
     }
 
-    const OFFICIAL_MCOC_GG_RAW = `Star-Lord (Kitty Pryde)47,4601
+    const BASE_PRESTIGE_RAW = `Star-Lord (Kitty Pryde)47,4601
 34,33037,07040,03040,70043,95047,460High Evolutionary47,3502
 34,23036,96039,91040,60043,84047,350Blue Marvel47,1803
 34,11036,84039,79040,46043,69047,180Black Tarantula47,1604
@@ -1238,7 +1238,7 @@
       if (synced) return synced;
       const qNorm = normalizeStr(targetName);
 
-      const lines = OFFICIAL_MCOC_GG_RAW.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('Champion') && !l.startsWith('Prestige'));
+      const lines = BASE_PRESTIGE_RAW.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('Champion') && !l.startsWith('Prestige'));
       let currentCharName = null;
 
       for (let i = 0; i < lines.length; i++) {
@@ -2871,9 +2871,9 @@
       const source = document.getElementById('detailPrestigeSource');
       if (synced && state.updatedAt) {
         const checked = new Date(state.updatedAt).toLocaleString('es-ES');
-        source.innerText = `Fuente: mcoc.gg · ${state.fresh ? 'Comprobado' : 'Última copia válida'}: ${checked}${state.error ? ' · No se pudo actualizar; se reintentará automáticamente' : ''}${(!synced.r4_base || !synced.r5_base) && (synced.r4_base || synced.r5_base || synced.r6_base) ? ' · La fuente tiene rangos sin datos (—)' : ''}`;
+        source.innerText = `${state.fresh ? 'Comprobado' : 'Última copia válida'}: ${checked}${state.error ? ' · No se pudo actualizar; se reintentará automáticamente' : ''}${(!synced.r4_base || !synced.r5_base) && (synced.r4_base || synced.r5_base || synced.r6_base) ? ' · La fuente tiene rangos sin datos (—)' : ''}`;
       } else {
-        source.innerText = 'Prestigio guardado · Sin conexión actual con mcoc.gg';
+        source.innerText = 'Prestigio guardado · Sin conexión';
       }
     }
 
